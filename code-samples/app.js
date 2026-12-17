@@ -201,10 +201,10 @@ function drawArrows() {
   const svg=$('arrows'), rect=$('board').getBoundingClientRect();
   svg.replaceChildren();
   svg.setAttribute('viewBox','0 0 800 800');
-  const scores=current()?.candidates || (current()?.score?.lines || []);
+  const scores=(current()?.candidates || current()?.score?.lines || []).filter(Boolean);
   const colors=['#24b35c','#55a8f5','#c399ff'];
   scores.slice(0,3).forEach((line,i)=>{
-    const uci=line.best||line.pv?.[0]; if(!uci||uci.length<4)return;
+    const uci=line?.best||line?.pv?.[0]; if(typeof uci!=='string'||uci.length<4)return;
     const sq=(name)=>{const file='abcdefgh'.indexOf(name[0]),rank=Number(name[1])-1;const x=flipped?7-file:file,y=flipped?rank:7-rank;return [x*100+50,y*100+50]};
     const [x1,y1]=sq(uci.slice(0,2)),[x2,y2]=sq(uci.slice(2,4));
     const marker='arrow-head-'+i, defs=document.createElementNS('http://www.w3.org/2000/svg','defs'),m=document.createElementNS(defs.namespaceURI,'marker');
@@ -313,9 +313,11 @@ function centerTip(fen) {
   return '';
 }
 function san(fen, moves) {
+  if(!Array.isArray(moves))return '';
   const board = new Chess(fen);
   const line = [];
   for (const uci of moves) {
+    if(typeof uci!=='string'||uci.length<4)break;
     try {
       line.push(board.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]}).san);
     } catch { break; }
@@ -337,7 +339,7 @@ function showAnalysis() {
   $('line').textContent = s?.pv ? san(pos.fen,s.pv) : '';
   const lines=s?.lines?.length?s.lines:[s].filter(x=>x?.best);
   pos.candidates=lines;
-  const cards=lines.slice(0,3).map((item,i)=>{
+  const cards=lines.filter(Boolean).slice(0,3).map((item,i)=>{
     const el=document.createElement('div');el.className='candidate';
     const tag=document.createElement('b');tag.textContent=['Best','2nd','3rd'][i];
     const move=document.createElement('strong');move.textContent=san(pos.fen,[item.best||item.pv?.[0]])||'-';
