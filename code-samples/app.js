@@ -52,8 +52,42 @@ const openings = [
   ['c4','English Opening',''],
   ['e4 e5 Nf3 Nc6 Bc4 Nf6','Two Knights Defense',''],
   ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O','Ruy Lopez','Morphy Defense, Closed Variation']
+  ,['e4 e5 Nf3 Nc6 Nc3','Four Knights Game','']
+  ,['e4 e5 Nf3 Nc6 d4 exd4 Nxd4','Scotch Game','']
+  ,['e4 e5 Nf3 Nc6 Bc4 Nf6','Two Knights Defense','']
+  ,['e4 e5 Nf3 Nc6 Bb5 Nf6','Ruy Lopez','Berlin Defense']
+  ,['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7','Ruy Lopez','Closed Defense']
+  ,['e4 e5 Nf3 Nc6 Bc4 Bc5 c3','Italian Game','Giuoco Piano']
+  ,['e4 c5 Nf3 Nc6 d4 cxd4 Nxd4','Sicilian Defense','Open Variation']
+  ,['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3','Sicilian Defense','Open Variation']
+  ,['e4 c5 Nf3 g6','Sicilian Defense','Hyperaccelerated Dragon']
+  ,['e4 c5 c3','Sicilian Defense','Alapin Variation']
+  ,['e4 c6 d4 d5 e5','Caro-Kann Defense','Advance Variation']
+  ,['e4 c6 d4 d5 exd5 cxd5','Caro-Kann Defense','Exchange Variation']
+  ,['e4 e6 d4 d5 e5','French Defense','Advance Variation']
+  ,['e4 e6 d4 d5 Nc3','French Defense','Classical Variation']
+  ,['d4 d5 c4 c6','Slav Defense','']
+  ,['d4 d5 c4 e6 Nc3 Nf6 Nf3','Queen\'s Gambit Declined','']
+  ,['d4 Nf6 c4 e6 Nc3 Bb4','Nimzo-Indian Defense','']
+  ,['d4 Nf6 c4 e6 Nf3 b6','Queen\'s Indian Defense','']
+  ,['d4 Nf6 c4 g6 Nc3 d5','Grunfeld Defense','']
+  ,['d4 Nf6 c4 g6 Nc3 Bg7','King\'s Indian Defense','']
+  ,['d4 Nf6 c4 c5 d5 e6','Benoni Defense','']
+  ,['d4 Nf6 c4 c5 d5 b5','Benko Gambit','']
+  ,['d4 f5','Dutch Defense','']
+  ,['d4 Nf6 Nf3 e6 Bf4','London System','']
+  ,['d4 d5 Nf3 Nf6 e3','Colle System','']
+  ,['c4 e5','English Opening','Reversed Sicilian']
+  ,['c4 c5','English Opening','Symmetrical Variation']
+  ,['Nf3 d5 c4','Reti Opening','']
 ];
-function openingName(path) {
+function openingName(path, headers = {}) {
+  const tagged = String(headers.Opening || '').trim();
+  const variation = String(headers.Variation || '').trim();
+  if (tagged && !/^unknown|^unclassified$/i.test(tagged)) {
+    return variation && !tagged.toLowerCase().includes(variation.toLowerCase())
+      ? `${tagged}: ${variation}` : tagged;
+  }
   const sans = path.slice(1).map(p=>p.move?.san).filter(Boolean);
   const found = openings.filter(([line])=>{
     const prefix = line.split(' ');
@@ -80,7 +114,7 @@ function load(pgn, source, black = false) {
   }
   game = chess.getHeaders();
   $('opening').hidden = false;
-  $('opening').textContent = openingName(path);
+  $('opening').textContent = openingName(path, game);
   positions = path;
   cursor = 0;
   flipped = black;
@@ -257,9 +291,9 @@ function drawArrows() {
     const [x1,y1]=sq(uci.slice(0,2)),[x2,y2]=sq(uci.slice(2,4));
     const ns='http://www.w3.org/2000/svg';
     const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,ex=x2-dx/len*24,ey=y2-dy/len*24;
-    const path=document.createElementNS(ns,'path');path.setAttribute('d',`M ${x1} ${y1} L ${ex} ${ey}`);path.setAttribute('stroke',colors[i]);path.setAttribute('stroke-width','15');path.setAttribute('stroke-linecap','round');path.setAttribute('opacity','.48');svg.append(path);
-    const head=document.createElementNS(ns,'path');head.setAttribute('d',`M ${x2} ${y2} L ${x2-dx/len*34-dy/len*22} ${y2-dy/len*34+dx/len*22} L ${x2-dx/len*34+dy/len*22} ${y2-dy/len*34-dx/len*22} Z`);head.setAttribute('fill',colors[i]);head.setAttribute('opacity','.53');svg.append(head);
-    const badge=document.createElementNS(ns,'circle');badge.setAttribute('cx',x2);badge.setAttribute('cy',y2);badge.setAttribute('r','15');badge.setAttribute('fill',colors[i]);badge.setAttribute('fill-opacity','.68');svg.append(badge);
+    const path=document.createElementNS(ns,'path');path.setAttribute('d',`M ${x1} ${y1} L ${ex} ${ey}`);path.setAttribute('stroke',colors[i]);path.setAttribute('stroke-width','15');path.setAttribute('stroke-linecap','round');path.setAttribute('opacity','.38');svg.append(path);
+    const head=document.createElementNS(ns,'path');head.setAttribute('d',`M ${x2} ${y2} L ${x2-dx/len*34-dy/len*22} ${y2-dy/len*34+dx/len*22} L ${x2-dx/len*34+dy/len*22} ${y2-dy/len*34-dx/len*22} Z`);head.setAttribute('fill',colors[i]);head.setAttribute('opacity','.43');svg.append(head);
+    const badge=document.createElementNS(ns,'circle');badge.setAttribute('cx',x2);badge.setAttribute('cy',y2);badge.setAttribute('r','15');badge.setAttribute('fill',colors[i]);badge.setAttribute('fill-opacity','.58');svg.append(badge);
     const number=document.createElementNS(ns,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+6);number.setAttribute('text-anchor','middle');number.setAttribute('font-size','17');number.setAttribute('font-weight','800');number.setAttribute('fill','#101617');number.textContent=String(i+1);svg.append(number);
   });
 }
@@ -745,3 +779,4 @@ async function boot() {
   if (archiveID) { openDialog(); report(Error('Game expired from recent history. Find it by player and month.')); }
 }
 boot().catch(e => { openDialog(); report(e); });
+
