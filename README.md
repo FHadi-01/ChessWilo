@@ -41,7 +41,7 @@ Chess Reviewer is designed for post-game study. It does not play moves for you o
 
 ## Project status and licensing
 
-The project is being prepared for release; the repository is not being made public as part of this update. The project license for Chess Reviewer's original code has not yet been selected. Bundled dependencies keep their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md). Add and review a project license before public distribution.
+The project license for Chess Reviewer's original code has not yet been selected. Bundled dependencies keep their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md). Select and review a project license before public distribution.
 
 ## Repository layout
 
