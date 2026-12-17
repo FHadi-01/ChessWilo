@@ -2,6 +2,11 @@
 
 Notable user-facing changes are recorded here. This changelog does not imply that a version has been published to the Chrome Web Store.
 
+## 1.2.3
+
+- Refresh the reviewer and extension UI with a consistent charcoal, gray, and Chess.com green palette.
+- Rework the import dialog into a responsive aligned form so the platform, username, month, and search controls stay together.
+
 ## 1.2.2
 
 - Add public Lichess archive search by username and UTC month alongside Chess.com.
