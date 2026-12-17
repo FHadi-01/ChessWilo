@@ -95,6 +95,16 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
       const games = await gamesFor(user, month());
       await db.set({watch: {user, since, seen: games.slice(0,100).map(g => g.id), checked: Date.now()}, recent: games.slice(0,12)});
       await db.remove('pending');
+    } else if (msg.type === 'grades') {
+      const id=String(msg.id||'');
+      if(!/^\d{3,}$/.test(id)||!Array.isArray(msg.moves)||!msg.moves.length||msg.moves.length>800)throw Error('Invalid review move grades.');
+      const valid=msg.moves.every((m,i)=>m&&m.ply===i+1&&/^[a-h][1-8]$/.test(m.to)&&typeof m.name==='string'&&m.name.length<24&&typeof m.icon==='string'&&m.icon.length<8);
+      if(!valid)throw Error('Invalid review move grades.');
+      const {reviewGrades={}}=await db.get('reviewGrades');
+      const next={...reviewGrades,[id]:msg.moves};
+      const ids=Object.keys(next);
+      for(const old of ids.slice(0,Math.max(0,ids.length-20)))delete next[old];
+      await db.set({reviewGrades:next});
     } else if (msg.type === 'stop') {
       await db.remove(['watch','pending','recent']);
     } else if (msg.type === 'seen' && (await db.get('pending')).pending === msg.id) {
@@ -112,3 +122,4 @@ chrome.action.onClicked.addListener(async () => {
   await chrome.windows.update(open.windowId, {focused:true});
   await chrome.tabs.update(open.tabId, {active:true});
 });
+

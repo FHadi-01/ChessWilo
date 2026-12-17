@@ -12,7 +12,7 @@ const button = (label, action) => {
 };
 let game, positions, cursor, flipped = false, chosen, branch = [];
 let engine, paused, busy, partial, generation = 0;
-let retryState = null;
+let retryState = null, gradePublishSignature = '';
 let archiveID = new URLSearchParams(location.search).get('game');
 
 function position(board, command, move) {
@@ -24,6 +24,8 @@ function position(board, command, move) {
 }
 
 const openings = [
+  ['e4','King\'s Pawn Game',''],
+  ['d4','Queen\'s Pawn Game',''],
   ['e4 e5 Nf3 Nc6 Bb5','Ruy Lopez','Morphy Defense'],
   ['e4 e5 Nf3 Nc6 Bb5 a6','Ruy Lopez','Morphy Defense'],
   ['e4 e5 Nf3 Nc6 Bc4','Italian Game','Giuoco Piano'],
@@ -85,6 +87,7 @@ function load(pgn, source, black = false) {
   chosen = null;
   branch = [];
   retryState = null;
+  gradePublishSignature = '';
   $('source').textContent = source;
   $('result').textContent = game.Result === '*' ? 'Study' : game.Result;
   $('title').textContent = 'Game review';
@@ -386,6 +389,20 @@ function phaseSummary() {
   $('summary').replaceChildren(...cards);
   $('summary-note').textContent='Rating is a rough engine based estimate, not an official rating.';
 }
+function publishReviewGrades() {
+  if(!extension||!archiveID||!positions?.length)return;
+  const moves=positions.slice(1).map((p,i)=>({
+    ply:i+1, to:p.move?.to, san:p.move?.san,
+    icon:p.grade?.icon, name:p.grade?.name, className:p.grade?.className||'',
+    evaluation:scoreText(p.score)
+  }));
+  if(!moves.length||moves.some(m=>!m.to||!m.name))return;
+  const signature=JSON.stringify(moves);
+  if(signature===gradePublishSignature)return;
+  gradePublishSignature=signature;
+  chrome.runtime.sendMessage({type:'grades',id:String(archiveID),moves})
+    .catch(e=>console.warn('[Chess Reviewer] Could not publish move badges',e));
+}
 function explanation(p, prev) {
   if(!prev?.score||!p?.score)return '';
   const loss=Math.max(0,p.loss||0), pawnLoss=Math.abs(prev.score.cp-p.score.cp)/100;
@@ -533,6 +550,7 @@ async function restart(clear = false) {
       engine?.stop();
       busy = partial = null;
       showAnalysis();
+      publishReviewGrades();
     }
   }
 }
