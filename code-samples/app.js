@@ -280,7 +280,7 @@ function drawBoard() {
     if(reviewed?.move?.to===sq&&reviewed.grade){
       const badge=document.createElement('span');
       badge.className='piece-grade-icon '+reviewed.grade.className;
-      const glyph=document.createElement('span');glyph.className='grade-glyph';glyph.textContent=reviewed.grade.icon;badge.append(glyph);
+      setGradeGlyph(badge,reviewed.grade.icon);
       badge.title=`${reviewed.grade.name} move - ${scoreText(reviewed.score)}`;
       cell.append(badge);
     }
@@ -441,6 +441,19 @@ function paintChart() {
   updatePieceGradeBadge();
   phaseSummary();
 }
+function setGradeGlyph(badge, icon) {
+  if (icon === '📖') {
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    svg.classList.add('grade-glyph');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d','M3 5.5c3.2-.8 6.2-.2 9 1.8v12c-2.8-2-5.8-2.6-9-1.8z M21 5.5c-3.2-.8-6.2-.2-9 1.8v12c2.8-2 5.8-2.6 9-1.8z');
+    path.setAttribute('fill','#f7f4e8');path.setAttribute('stroke','#59452e');path.setAttribute('stroke-width','1.2');path.setAttribute('stroke-linejoin','round');
+    svg.append(path);badge.append(svg);return;
+  }
+  const glyph=document.createElement('span');glyph.className='grade-glyph';glyph.textContent=icon;badge.append(glyph);
+}
 function updatePieceGradeBadge() {
   document.querySelectorAll('.piece-grade-icon').forEach(el=>el.remove());
   const p=current();
@@ -449,7 +462,7 @@ function updatePieceGradeBadge() {
   if(!square)return;
   const badge=document.createElement('span');
   badge.className='piece-grade-icon '+p.grade.className;
-  const glyph=document.createElement('span');glyph.className='grade-glyph';glyph.textContent=p.grade.icon;badge.append(glyph);
+  setGradeGlyph(badge,p.grade.icon);
   badge.title=`${p.grade.name} move - ${scoreText(p.score)}`;
   square.title=`${p.grade.name} move, evaluation ${scoreText(p.score)}`;
   square.append(badge);
