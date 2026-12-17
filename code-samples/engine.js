@@ -48,18 +48,26 @@ export class Engine {
       const score = line.match(/\bscore (cp|mate) (-?\d+)/);
       const d = line.match(/\bdepth (\d+)/);
       const pv = line.split(' pv ')[1];
+      const multipv = Number(line.match(/\bmultipv (\d+)/)?.[1] || 1);
       if (!score || !d || !pv || /upperbound|lowerbound/.test(line)) return;
       const value = sign * Number(score[2]);
       const mate = score[1] === 'mate' ? value : null;
-      latest = {
+      latest ||= {lines: []};
+      latest.depth = Number(d[1]);
+      latest.lines[multipv-1] = {
         depth: Number(d[1]), mate,
         cp: mate === null ? value : Math.sign(value) * (100000 - Math.abs(value)),
         pv: pv.trim().split(/\s+/).slice(0, 8)
       };
-      latest.best = latest.pv[0];
+      latest.lines[multipv-1].best = latest.lines[multipv-1].pv[0];
+      latest.best = latest.lines[0]?.best;
+      latest.cp = latest.lines[0]?.cp;
+      latest.mate = latest.lines[0]?.mate;
+      latest.pv = latest.lines[0]?.pv;
       update(latest);
     }, 20000);
     this.worker.postMessage(position.command);
+    this.worker.postMessage('setoption name MultiPV value 3');
     this.worker.postMessage('go depth ' + depth + ' movetime ' + (depth <= 12 ? 1500 : 5000));
     return result;
   }
@@ -70,3 +78,4 @@ export class Engine {
     this.fail?.(reason);
   }
 }
+
