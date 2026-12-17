@@ -12,6 +12,7 @@ const button = (label, action) => {
 };
 let game, positions, cursor, flipped = false, chosen, branch = [];
 let engine, paused, busy, partial, generation = 0;
+let markedSquares=new Set(), userArrows=new Set(), annotationStart=null;
 let autoTimer = null, lastMoveSound = null;
 let profileLookup = 0;
 const prefs = Object.assign({arrows:false, hideArrows:false, hidePanel:false, animation:true, sound:true}, JSON.parse(localStorage.getItem('reviewPrefs') || '{}'));
@@ -265,6 +266,7 @@ function drawBoard() {
     const cell = button('', () => select(sq));
     cell.className = 'square ' + ((n%8+rank)%2 ? 'dark' : 'light');
     cell.dataset.square = sq;
+    if(markedSquares.has(sq))cell.classList.add('user-marked');
     cell.setAttribute('aria-label', sq + (piece ? ' ' + piece.color + piece.type : ''));
     if ([move?.from, move?.to].includes(sq)) cell.classList.add('last');
     if (sq === chosen) cell.classList.add('selected');
@@ -353,6 +355,22 @@ function drawArrows() {
   });
 }
 let moveAudioContext;
+function drawUserAnnotations(){
+  const wrap=document.querySelector('.board-wrap');let svg=document.getElementById('user-arrows');
+  if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='user-arrows';wrap.append(svg);}
+  svg.replaceChildren();svg.setAttribute('viewBox','0 0 800 800');
+  for(const move of userArrows){const [from,to]=move.split(':');const pt=sq=>{const f='abcdefgh'.indexOf(sq[0]),r=Number(sq[1])-1;return [flipped?750-f*100:f*100+50,flipped?r*100+50:750-r*100];};
+    const [x1,y1]=pt(from),[x2,y2]=pt(to),dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,nx=dx/len,ny=dy/len;
+    const ns=svg.namespaceURI,line=document.createElementNS(ns,'path');line.setAttribute('d',`M ${x1} ${y1} L ${x2-nx*24} ${y2-ny*24}`);line.setAttribute('stroke','#e34b4b');line.setAttribute('stroke-width','14');line.setAttribute('stroke-linecap','round');line.setAttribute('opacity','.8');svg.append(line);
+    const head=document.createElementNS(ns,'path');head.setAttribute('d',`M ${x2} ${y2} L ${x2-nx*34-ny*23} ${y2-ny*34+nx*23} L ${x2-nx*34+ny*23} ${y2-ny*34-nx*23} Z`);head.setAttribute('fill','#e34b4b');svg.append(head);
+  }
+}
+const boardRoot=$('board');
+boardRoot.addEventListener('contextmenu',e=>e.preventDefault());
+boardRoot.addEventListener('pointerdown',e=>{if(e.button!==2)return;const cell=e.target.closest('[data-square]');if(!cell)return;e.preventDefault();annotationStart=cell.dataset.square;});
+boardRoot.addEventListener('pointerup',e=>{if(annotationStart==null||e.button!==2)return;const from=annotationStart;annotationStart=null;const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('[data-square]');if(!cell)return;const to=cell.dataset.square;
+  if(from===to){markedSquares.has(from)?markedSquares.delete(from):markedSquares.add(from);}else{const key=from+':'+to;userArrows.has(key)?userArrows.delete(key):userArrows.add(key);}drawBoard();
+});
 function playMoveSound(capture=false){
   try{
     const ctx=moveAudioContext ||= new (window.AudioContext||window.webkitAudioContext)();
