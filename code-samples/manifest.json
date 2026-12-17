@@ -29,6 +29,7 @@
       "matches": [
         "https://www.chess.com/play/*",
         "https://www.chess.com/game/live/*",
+        "https://www.chess.com/analysis/game/*",
         "https://www.chess.com/live*"
       ],
       "js": [
@@ -38,3 +39,4 @@
     }
   ]
 }
+
