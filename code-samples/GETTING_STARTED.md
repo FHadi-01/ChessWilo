@@ -33,6 +33,10 @@ Check the spelling of the username and the UTC month in which the game ended. Th
 
 Confirm that `vendor/stockfish-18-lite-single.js` and `vendor/stockfish-18-lite-single.wasm` are present. Reload the extension and reopen the review. If analysis is slow, choose **Quick** depth.
 
+### Analysis does not start on Chess.com
+
+Open a supported Chess.com analysis page with the move list expanded. The extension reads the visible moves and analyzes them locally in a hidden extension frame. Chess.com page markup can change; if its move list is not recognized, import the PGN into Chess Reviewer.
+
 ### Review badges do not appear on Chess.com
 
 The badges are for completed games on supported analysis pages. Confirm the extension is enabled, the game has been reviewed, and the Chess.com tab was refreshed after the extension was installed or reloaded. Automatic page detection is best effort; importing the PGN into Chess Reviewer remains available.
