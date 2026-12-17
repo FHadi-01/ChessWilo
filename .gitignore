@@ -1,0 +1,26 @@
+# Build outputs
+*.min.js
+*.min.css
+
+# Node modules (if using npm later)
+node_modules/
+
+# IDE settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local configuration
+.env.local
+config.local.*
+
+# WASM binary (optional - you can keep this in git if desired, or exclude it)
+assets/stockfish-17.wasm
+
+# Log files
+logs/*.log
