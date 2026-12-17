@@ -42,7 +42,7 @@ Chess Reviewer is designed for post-game study. It does not play moves for you o
 
 ## Project status and licensing
 
-The project license for Chess Reviewer's original code has not yet been selected. Bundled dependencies keep their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md). Select and review a project license before public distribution.
+Chess Reviewer's original code is licensed under the [MIT License](LICENSE). That license does not replace the separate terms for bundled third-party components; see [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Repository layout
 
