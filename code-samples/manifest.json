@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Chess Reviewer",
-  "description": "Review completed chess games with local Stockfish analysis and optional Chess.com game watching.",
-  "version": "1.2.1",
+  "description": "Review finished Chess.com and Lichess games with local Stockfish analysis.",
+  "version": "1.2.2",
   "minimum_chrome_version": "120",
   "action": {
     "default_title": "Open Chess Reviewer"
@@ -15,14 +15,15 @@
     "storage"
   ],
   "host_permissions": [
-    "https://api.chess.com/*"
+    "https://api.chess.com/*",
+    "https://lichess.org/*"
   ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://api.chess.com"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://api.chess.com https://lichess.org"
   },
   "content_scripts": [
     {
