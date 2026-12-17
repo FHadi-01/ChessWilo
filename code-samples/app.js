@@ -250,9 +250,9 @@ function drawArrows() {
     const [x1,y1]=sq(uci.slice(0,2)),[x2,y2]=sq(uci.slice(2,4));
     const ns='http://www.w3.org/2000/svg';
     const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,ex=x2-dx/len*24,ey=y2-dy/len*24;
-    const path=document.createElementNS(ns,'path');path.setAttribute('d',`M ${x1} ${y1} L ${ex} ${ey}`);path.setAttribute('stroke',colors[i]);path.setAttribute('stroke-width','15');path.setAttribute('stroke-linecap','round');path.setAttribute('opacity','.94');svg.append(path);
-    const head=document.createElementNS(ns,'path');head.setAttribute('d',`M ${x2} ${y2} L ${x2-dx/len*34-dy/len*22} ${y2-dy/len*34+dx/len*22} L ${x2-dx/len*34+dy/len*22} ${y2-dy/len*34-dx/len*22} Z`);head.setAttribute('fill',colors[i]);head.setAttribute('stroke','#11191a');head.setAttribute('stroke-width','3');svg.append(head);
-    const badge=document.createElementNS(ns,'circle');badge.setAttribute('cx',x2);badge.setAttribute('cy',y2);badge.setAttribute('r','15');badge.setAttribute('fill',colors[i]);badge.setAttribute('stroke','#11191a');badge.setAttribute('stroke-width','4');svg.append(badge);
+    const path=document.createElementNS(ns,'path');path.setAttribute('d',`M ${x1} ${y1} L ${ex} ${ey}`);path.setAttribute('stroke',colors[i]);path.setAttribute('stroke-width','15');path.setAttribute('stroke-linecap','round');path.setAttribute('opacity','.62');svg.append(path);
+    const head=document.createElementNS(ns,'path');head.setAttribute('d',`M ${x2} ${y2} L ${x2-dx/len*34-dy/len*22} ${y2-dy/len*34+dx/len*22} L ${x2-dx/len*34+dy/len*22} ${y2-dy/len*34-dx/len*22} Z`);head.setAttribute('fill',colors[i]);head.setAttribute('stroke','#11191a');head.setAttribute('stroke-width','3');head.setAttribute('opacity','.68');svg.append(head);
+    const badge=document.createElementNS(ns,'circle');badge.setAttribute('cx',x2);badge.setAttribute('cy',y2);badge.setAttribute('r','15');badge.setAttribute('fill',colors[i]);badge.setAttribute('stroke','#11191a');badge.setAttribute('stroke-width','4');badge.setAttribute('fill-opacity','.88');svg.append(badge);
     const number=document.createElementNS(ns,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+6);number.setAttribute('text-anchor','middle');number.setAttribute('font-size','17');number.setAttribute('font-weight','800');number.setAttribute('fill','#101617');number.textContent=String(i+1);svg.append(number);
   });
 }
