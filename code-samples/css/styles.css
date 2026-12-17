@@ -105,4 +105,13 @@ textarea{resize:vertical;margin-bottom:12px}
 .retry{margin-top:8px;background:#3a3321;border-color:#78643a;color:#ffdc94}
 .retry-note{font-weight:650;color:var(--mint)!important}
 @media(max-width:460px){#summary{grid-template-columns:1fr}}
+.piece-grade-icon{position:absolute;z-index:4;top:3px;right:3px;display:grid;place-items:center;width:30%;max-width:28px;min-width:20px;aspect-ratio:1;border:2px solid #f2f2e9;border-radius:50%;font-size:clamp(10px,1.4vw,15px);font-weight:900;line-height:1;color:#fff;box-shadow:0 2px 6px #0009;text-shadow:0 1px 2px #0009;pointer-events:none}
+.piece-grade-icon.best{background:#80bc43;color:#fff}.piece-grade-icon.excellent{background:#65ae4a;color:#fff}
+.piece-grade-icon.good{background:#83b95e;color:#fff}.piece-grade-icon.great{background:#658fb8;color:#fff}
+.piece-grade-icon.brilliant{background:#22bda9;color:#fff}.piece-grade-icon.book{background:#bd8a64;color:#fff}
+.piece-grade-icon.inaccuracy{background:#e0bd3d;color:#191919;text-shadow:none}
+.piece-grade-icon.mistake{background:#ed9943;color:#fff}.piece-grade-icon.miss{background:#e46161;color:#fff}
+.piece-grade-icon.bad{background:#df443e;color:#fff}
+#moves .inaccuracy,.inaccuracy{color:#e0bd3d!important}#moves .mistake,.mistake{color:#ed9943!important}
+#moves .excellent,.excellent{color:#82c05b!important}#moves .best,.best{color:#91cc55!important}
 

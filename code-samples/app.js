@@ -191,6 +191,7 @@ function drawBoard() {
     const sq = file + rank, piece = board.get(sq);
     const cell = button('', () => select(sq));
     cell.className = 'square ' + ((n%8+rank)%2 ? 'dark' : 'light');
+    cell.dataset.square = sq;
     cell.setAttribute('aria-label', sq + (piece ? ' ' + piece.color + piece.type : ''));
     if ([move?.from, move?.to].includes(sq)) cell.classList.add('last');
     if (sq === chosen) cell.classList.add('selected');
@@ -306,14 +307,29 @@ function paintChart() {
   $('critical').textContent = mistakes ? 'Next mistake ('+ mistakes +') ?' : 'Next mistake ?';
   $('progress').max = positions.length;
   $('progress').value = positions.filter(p => p.score).length;
+  updatePieceGradeBadge();
   phaseSummary();
+}
+function updatePieceGradeBadge() {
+  document.querySelectorAll('.piece-grade-icon').forEach(el=>el.remove());
+  if(branch.length)return;
+  const p=positions?.[cursor];
+  if(!p?.move?.to||!p.grade)return;
+  const square=$('board').querySelector(`[data-square="${p.move.to}"]`);
+  if(!square)return;
+  const badge=document.createElement('span');
+  badge.className='piece-grade-icon '+p.grade.className;
+  badge.textContent=p.grade.icon;
+  badge.title=`${p.grade.name} move - ${scoreText(p.score)}`;
+  square.title=`${p.grade.name} move, evaluation ${scoreText(p.score)}`;
+  square.append(badge);
 }
 function quality(loss) {
   if(loss>=.7)return {icon:'??',name:'Blunder',className:'bad'};
-  if(loss>=.4)return {icon:'?',name:'Mistake',className:'miss'};
-  if(loss>=.22)return {icon:'?!',name:'Inaccuracy',className:'miss'};
-  if(loss<.025)return {icon:'\u2605',name:'Best',className:'good'};
-  if(loss<.05)return {icon:'\u{1F44D}',name:'Excellent',className:'great'};
+  if(loss>=.4)return {icon:'?',name:'Mistake',className:'mistake'};
+  if(loss>=.22)return {icon:'?!',name:'Inaccuracy',className:'inaccuracy'};
+  if(loss<.025)return {icon:'\u2605',name:'Best',className:'best'};
+  if(loss<.05)return {icon:'\u{1F44D}',name:'Excellent',className:'excellent'};
   if(loss<.14)return {icon:'\u2713',name:'Good',className:'good'};
   return {icon:'.',name:'Played',className:''};
 }
@@ -335,7 +351,7 @@ function classifyMove(p, prev) {
     const lines=prev.score.lines||[];
     if(lines.length>1&&Number.isFinite(lines[0]?.cp)&&Number.isFinite(lines[1]?.cp)&&Math.abs(lines[0].cp-lines[1].cp)>=130)return {icon:'!',name:'Great',className:'great'};
   }
-  if(p.stage==='Opening'&&p.bestMove&&loss<.025&&!$('opening').textContent.includes('not identified'))return {icon:'B',name:'Book',className:'book'};
+  if(p.stage==='Opening'&&p.bestMove&&loss<.025&&!$('opening').textContent.includes('not identified'))return {icon:'\u{1F4D6}',name:'Book',className:'book'};
   if(prev.score.mate!=null&&prev.score.mate>0&&p.score?.mate==null)return {icon:'X',name:'Miss',className:'bad'};
   return q;
 }
