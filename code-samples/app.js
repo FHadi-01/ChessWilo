@@ -12,6 +12,7 @@ const button = (label, action) => {
 };
 let game, positions, cursor, flipped = false, chosen, branch = [];
 let engine, paused, busy, partial, generation = 0;
+let retryState = null;
 let archiveID = new URLSearchParams(location.search).get('game');
 
 function position(board, command, move) {
@@ -83,6 +84,7 @@ function load(pgn, source, black = false) {
   flipped = black;
   chosen = null;
   branch = [];
+  retryState = null;
   $('source').textContent = source;
   $('result').textContent = game.Result === '*' ? 'Study' : game.Result;
   $('title').textContent = 'Game review';
@@ -137,6 +139,7 @@ function select(sq) {
     chess.move(move);
     const cmd = pos.command + (pos.command.includes(' moves ') ? ' ' : ' moves ') + move.lan;
     branch.push(position(chess, cmd, move));
+    checkRetry(move.lan);
     chosen = null;
     if (!paused) restart();
     draw();
@@ -146,6 +149,35 @@ function select(sq) {
   dlg.returnValue = '';
   dlg.onclose = () => play(choices.find(m => m.promotion === dlg.returnValue));
   dlg.showModal();
+}
+
+function playUci(uci) {
+  const pos = current();
+  if (typeof uci !== 'string' || uci.length < 4) return;
+  const chess = new Chess(pos.fen);
+  let move;
+  try { move = chess.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]}); }
+  catch { return; }
+  if (!move) return;
+  const cmd = pos.command + (pos.command.includes(' moves ') ? ' ' : ' moves ') + move.lan;
+  branch.push(position(chess, cmd, move));
+  chosen = null;
+  checkRetry(move.lan);
+  if (!paused) restart();
+  draw();
+}
+
+function checkRetry(uci) {
+  if (retryState) retryState.result = uci === retryState.best ? 'correct' : 'another';
+}
+
+function retryMistake(index) {
+  const played=positions[index], before=positions[index-1];
+  if (!played || !before?.score?.best) return;
+  branch=[]; chosen=null; cursor=index-1;
+  retryState={index,best:before.score.best,result:'ready'};
+  if (!paused) restart();
+  draw();
 }
 
 function drawBoard() {
@@ -202,15 +234,17 @@ function drawArrows() {
   svg.replaceChildren();
   svg.setAttribute('viewBox','0 0 800 800');
   const scores=(current()?.candidates || current()?.score?.lines || []).filter(Boolean);
-  const colors=['#24b35c','#55a8f5','#c399ff'];
+  const colors=['#27c46b','#f0c52e','#ef5548'];
   scores.slice(0,3).forEach((line,i)=>{
     const uci=line?.best||line?.pv?.[0]; if(typeof uci!=='string'||uci.length<4)return;
     const sq=(name)=>{const file='abcdefgh'.indexOf(name[0]),rank=Number(name[1])-1;const x=flipped?7-file:file,y=flipped?rank:7-rank;return [x*100+50,y*100+50]};
     const [x1,y1]=sq(uci.slice(0,2)),[x2,y2]=sq(uci.slice(2,4));
-    const marker='arrow-head-'+i, defs=document.createElementNS('http://www.w3.org/2000/svg','defs'),m=document.createElementNS(defs.namespaceURI,'marker');
-    m.id=marker;m.setAttribute('markerWidth','8');m.setAttribute('markerHeight','8');m.setAttribute('refX','6');m.setAttribute('refY','3');m.setAttribute('orient','auto');
-    const tip=document.createElementNS(defs.namespaceURI,'path');tip.setAttribute('d','M0,0 L0,6 L6,3 z');tip.setAttribute('fill',colors[i]);m.append(tip);defs.append(m);svg.append(defs);
-    const path=document.createElementNS(defs.namespaceURI,'path');path.setAttribute('d',`M ${x1} ${y1} L ${x2} ${y2}`);path.setAttribute('stroke',colors[i]);path.setAttribute('stroke-width',i?'15':'20');path.setAttribute('stroke-linecap','round');path.setAttribute('marker-end',`url(#${marker})`);path.setAttribute('opacity',i?'.72':'.9');svg.append(path);
+    const ns='http://www.w3.org/2000/svg';
+    const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,ex=x2-dx/len*24,ey=y2-dy/len*24;
+    const path=document.createElementNS(ns,'path');path.setAttribute('d',`M ${x1} ${y1} L ${ex} ${ey}`);path.setAttribute('stroke',colors[i]);path.setAttribute('stroke-width','15');path.setAttribute('stroke-linecap','round');path.setAttribute('opacity','.94');svg.append(path);
+    const head=document.createElementNS(ns,'path');head.setAttribute('d',`M ${x2} ${y2} L ${x2-dx/len*34-dy/len*22} ${y2-dy/len*34+dx/len*22} L ${x2-dx/len*34+dy/len*22} ${y2-dy/len*34-dx/len*22} Z`);head.setAttribute('fill',colors[i]);head.setAttribute('stroke','#11191a');head.setAttribute('stroke-width','3');svg.append(head);
+    const badge=document.createElementNS(ns,'circle');badge.setAttribute('cx',x2);badge.setAttribute('cy',y2);badge.setAttribute('r','15');badge.setAttribute('fill',colors[i]);badge.setAttribute('stroke','#11191a');badge.setAttribute('stroke-width','4');svg.append(badge);
+    const number=document.createElementNS(ns,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+6);number.setAttribute('text-anchor','middle');number.setAttribute('font-size','17');number.setAttribute('font-weight','800');number.setAttribute('fill','#101617');number.textContent=String(i+1);svg.append(number);
   });
 }
 function posStatus(board) {
@@ -253,36 +287,87 @@ function paintChart() {
     style.background = v >= 0 ? '#dce8de' : '#728e95';
     if (!i) continue;
     p.btn.classList.toggle('current',cursor===i);
-    const loss = prev && s && prev.best !== p.move.lan
-      ? (Math.tanh(prev.cp/600) - Math.tanh(s.cp/600)) * (p.move.color === 'w' ? 1 : -1) : 0;
-    p.mistake = loss >= .25;
-    p.loss = loss;
-    if (p.mistake) mistakes++;
-    const label=quality(loss);
-    p.mark.className = label.className;
-    p.mark.textContent = label.icon+' '+scoreText(s);
-    if (p.mistake) style.background = loss >= .5 ? 'var(--red)' : 'var(--gold)';
+    p.stage=phaseFor(p.fen,i);
+    if(!s){p.loss=null;p.grade=null;p.mark.textContent='';p.mark.title='Waiting for engine analysis';continue;}
+    const sign=p.move.color==='w'?1:-1;
+    const loss=prev&&s&&prev.best!==p.move.lan&&Number.isFinite(prev.cp)&&Number.isFinite(s.cp)
+      ? Math.max(0,(Math.tanh(prev.cp/600)-Math.tanh(s.cp/600))*sign) : 0;
+    p.mistake=loss>=.22;
+    p.loss=loss;
+    p.bestMove=prev?.best===p.move.lan;
+    p.grade=classifyMove(p,positions[i-1]);
+    if(p.mistake)mistakes++;
+    p.mark.className='move-grade '+p.grade.className;
+    p.mark.textContent=p.grade.icon;
+    p.mark.title=`${p.grade.name}: ${explanation(p,positions[i-1])}`;
+    if(p.mistake)style.background=loss>=.5?'var(--red)':'var(--gold)';
   }
   $('critical').disabled = !mistakes;
   $('critical').textContent = mistakes ? 'Next mistake ('+ mistakes +') ?' : 'Next mistake ?';
   $('progress').max = positions.length;
   $('progress').value = positions.filter(p => p.score).length;
+  phaseSummary();
 }
 function quality(loss) {
   if(loss>=.7)return {icon:'??',name:'Blunder',className:'bad'};
   if(loss>=.4)return {icon:'?',name:'Mistake',className:'miss'};
   if(loss>=.22)return {icon:'?!',name:'Inaccuracy',className:'miss'};
-  if(loss<.025)return {icon:'?',name:'Best',className:'good'};
-  if(loss<.07)return {icon:'�',name:'Excellent',className:'good'};
-  if(loss<.14)return {icon:'?',name:'Good',className:'good'};
-  return {icon:'�',name:'Played',className:''};
+  if(loss<.025)return {icon:'\u2605',name:'Best',className:'good'};
+  if(loss<.05)return {icon:'\u{1F44D}',name:'Excellent',className:'great'};
+  if(loss<.14)return {icon:'\u2713',name:'Good',className:'good'};
+  return {icon:'.',name:'Played',className:''};
+}
+function phaseFor(fen, ply) {
+  const b=new Chess(fen),pieces=b.board().flat().filter(p=>p&&p.type!=='k');
+  const queens=pieces.filter(p=>p.type==='q').length;
+  const nonPawn=pieces.filter(p=>p.type==='q'||p.type==='r'||p.type==='b'||p.type==='n').reduce((n,p)=>n+({q:9,r:5,b:3,n:3}[p.type]),0);
+  if((queens===0&&nonPawn<=13)||ply>=70)return 'Endgame';
+  return ply<=20?'Opening':'Middlegame';
+}
+function classifyMove(p, prev) {
+  const loss=Math.max(0,p.loss||0), q=quality(loss);
+  if(!prev?.score)return q;
+  if(p.bestMove&&loss<.025){
+    const side=p.move.color,before=new Chess(prev.fen),after=new Chess(p.fen),values={p:1,n:3,b:3,r:5,q:9,k:0};
+    const material=b=>{let total=0;for(const f of 'abcdefgh')for(const r of '12345678'){const x=b.get(f+r);if(x?.color===side)total+=values[x.type]||0;}return total;};
+    const sacrifice=material(before)-material(after);
+    if(sacrifice>=2&&Number.isFinite(p.score?.cp)&&Number.isFinite(prev.score?.cp)&&Math.abs(p.score.cp-prev.score.cp)<45)return {icon:'!!',name:'Brilliant',className:'brilliant'};
+    const lines=prev.score.lines||[];
+    if(lines.length>1&&Number.isFinite(lines[0]?.cp)&&Number.isFinite(lines[1]?.cp)&&Math.abs(lines[0].cp-lines[1].cp)>=130)return {icon:'!',name:'Great',className:'great'};
+  }
+  if(p.stage==='Opening'&&p.bestMove&&loss<.025&&!$('opening').textContent.includes('not identified'))return {icon:'B',name:'Book',className:'book'};
+  if(prev.score.mate!=null&&prev.score.mate>0&&p.score?.mate==null)return {icon:'X',name:'Miss',className:'bad'};
+  return q;
+}
+function phaseSummary() {
+  if(!game||!positions)return;
+  const cards=[['w',game.White||'White'],['b',game.Black||'Black']].map(([color,name])=>{
+    const allMoves=positions.slice(1).filter(p=>p.move?.color===color);
+    const moves=allMoves.filter(p=>Number.isFinite(p.loss));
+    const avg=moves.length?moves.reduce((n,p)=>n+p.loss,0)/moves.length:0;
+    const band=avg<.025?'2300+':avg<.06?'2000-2300':avg<.11?'1700-2000':avg<.2?'1400-1700':avg<.35?'1100-1400':'Below 1100';
+    const card=document.createElement('div');card.className='phase-player';
+    const title=document.createElement('strong');title.textContent=name;
+    const rating=document.createElement('span');rating.textContent=moves.length<allMoves.length?'Provisional estimate '+band:'Estimated performance '+band;
+    card.append(title,rating);
+    for(const stage of ['Opening','Middlegame','Endgame']){
+      const stageMoves=allMoves.filter(p=>p.stage===stage),subset=moves.filter(p=>p.stage===stage),loss=subset.length?subset.reduce((n,p)=>n+p.loss,0)/subset.length:null;
+      const row=document.createElement('div');row.className='phase-row';
+      const label=document.createElement('span');label.textContent=stage;
+      const grade=document.createElement('b');grade.className=loss==null?'':quality(loss).className;grade.textContent=loss==null?(stageMoves.length?'Analyzing':'Not reached'):quality(loss).icon+' '+quality(loss).name;
+      row.append(label,grade);card.append(row);
+    }
+    return card;
+  });
+  $('summary').replaceChildren(...cards);
+  $('summary-note').textContent='Rating is a rough engine based estimate, not an official rating.';
 }
 function explanation(p, prev) {
   if(!prev?.score||!p?.score)return '';
   const loss=Math.max(0,p.loss||0), pawnLoss=Math.abs(prev.score.cp-p.score.cp)/100;
-  const label=quality(loss);
+  const label=p.grade||quality(loss);
   const best=prev.score.best&&san(prev.fen,[prev.score.best]);
-  if(!loss)return 'Strong move. It keeps the position close to Stockfish's best line.';
+  if(!loss)return describeStrongMove(p,prev,label);
   if(p.score.mate!==null&&p.score.mate!==undefined&&p.score.mate<0)
     return 'This allows a forced checkmate. '+(best?'Play '+best+' to avoid it.':'');
   if(prev.score.mate!==null&&prev.score.mate!==undefined&&prev.score.mate>0)
@@ -298,12 +383,27 @@ function explanation(p, prev) {
     if(b?.color==='b')swing-=values[b.type];
   }
   const lost=Math.max(0,p.move.color==='w'?-swing:swing);
+  const moved=p.move?.from&&before.get(p.move.from);
   let why;
-  if(lost>=3)why='It leaves material en prise, costing about '+lost+' points of material.';
-  else if(after.isCheckmate())why='It allows immediate checkmate.';
-  else if(pawnLoss>=2)why='The evaluation swings by about '+pawnLoss.toFixed(1)+' pawns, so the position becomes much harder to hold.';
-  else why='It gives up about '+pawnLoss.toFixed(1)+' pawns of engine evaluation.';
+  if(after.isCheckmate())why='It allows immediate checkmate.';
+  else if(lost>=3)why=`Your ${pieceName(moved)} on ${p.move.from} can be won, losing about ${lost} points of material.`;
+  else if(p.move?.captured&&pawnLoss>=.15)why=`The capture on ${p.move.to} misses a stronger tactical reply; the opponent gains about ${pawnLoss.toFixed(1)} pawns of advantage.`;
+  else if(moved?.type==='k'&&!before.isCheck()&&pawnLoss>=.12)why='Moving the king now exposes it; castling or developing a piece keeps it safer.';
+  else if(p.stage==='Opening'&&['n','b'].includes(moved?.type)&&pawnLoss>=.12)why=`This development move concedes about ${pawnLoss.toFixed(1)} pawns. Develop toward the centre and prepare to castle.`;
+  else if(pawnLoss>=2)why=`The evaluation swings about ${pawnLoss.toFixed(1)} pawns. The opponent now has a concrete tactical or material advantage.`;
+  else why=`This move gives the opponent a more useful continuation and drops about ${pawnLoss.toFixed(1)} pawns of engine evaluation.`;
   return label.name+'. '+why+(best?' Stockfish prefers '+best+'.':'');
+}
+function pieceName(piece){return ({p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'})[piece?.type]||'piece';}
+function describeStrongMove(p,prev,label){
+  const b=new Chess(prev.fen),move=p.move,piece=b.get(move.from),to=move.to;
+  if(label.name==='Brilliant')return `Brilliant sacrifice: giving up material on ${to} works because the engine confirms the follow-up keeps your advantage.`;
+  if(label.name==='Great')return 'Great find: this is the clear engine choice; the alternatives let the opponent defend more easily.';
+  if(move.captured)return `Strong capture on ${to}: you win the ${pieceName({type:move.captured})} without giving up your evaluation.`;
+  if(move.san?.includes('+'))return `Strong check with your ${pieceName(piece)}: it forces a king response while keeping your position sound.`;
+  if(piece?.type==='n'||piece?.type==='b')return `Good development: your ${pieceName(piece)} moves to ${to}, improving its activity while keeping the position near the best line.`;
+  if(piece?.type==='p'&&['d4','e4','d5','e5'].includes(to))return `Good central play: the pawn on ${to} claims space and supports active piece play.`;
+  return `${label.name} move: ${pieceName(piece)} to ${to} keeps the position close to the engine's best continuation.`;
 }
 function centerTip(fen) {
   const b=new Chess(fen);
@@ -340,7 +440,8 @@ function showAnalysis() {
   const lines=s?.lines?.length?s.lines:[s].filter(x=>x?.best);
   pos.candidates=lines;
   const cards=lines.filter(Boolean).slice(0,3).map((item,i)=>{
-    const el=document.createElement('div');el.className='candidate';
+    const uci=item?.best||item?.pv?.[0];
+    const el=button('',()=>playUci(uci));el.className='candidate';el.setAttribute('aria-label',`${['Best','Second best','Third best'][i]} move ${san(pos.fen,[uci])||''}`);
     const tag=document.createElement('b');tag.textContent=['Best','2nd','3rd'][i];
     const move=document.createElement('strong');move.textContent=san(pos.fen,[item.best||item.pv?.[0]])||'-';
     const score=document.createElement('span');score.textContent=scoreText(item);
@@ -350,14 +451,14 @@ function showAnalysis() {
   drawArrows();
   const prev=positions[cursor-1];
   const currentMove=positions[cursor];
-  const issue=currentMove?.loss>=.22?explanation(currentMove,prev):'';
+  const issue=currentMove&&prev?.score&&currentMove.score?explanation(currentMove,prev):'';
   const tip=centerTip(pos.fen);
   $('coach').hidden=!(issue||tip);
   $('coach').replaceChildren();
-  if(issue){const title=document.createElement('b');title.textContent=quality(currentMove.loss).icon+' '+quality(currentMove.loss).name;const detail=document.createElement('p');detail.textContent=issue;$('coach').append(title,detail);}
+  if(issue){const title=document.createElement('b');title.textContent=(currentMove.grade||quality(currentMove.loss)).icon+' '+(currentMove.grade||quality(currentMove.loss)).name;const detail=document.createElement('p');detail.textContent=issue;$('coach').append(title,detail);if(currentMove.loss>=.22){const retry=button('Replay this moment',()=>retryMistake(cursor));retry.className='retry';$('coach').append(retry);}}
+  if(retryState){const retryNote=document.createElement('p');retryNote.className='retry-note';retryNote.textContent=retryState.result==='correct'?'Correct! You found the engine move. Continue exploring the line.':retryState.result==='another'?'That move misses the best continuation. Try another move from this position.':'Replay the position and find a stronger move.';$('coach').append(retryNote);}
   if(tip){const detail=document.createElement('p');detail.textContent=tip;$('coach').append(detail);}
   $('tip').textContent = branch.length ? 'Exploring a variation. Use Return to resume the game.' :
-    pos.mistake && prev?.score?.best ? explanation(pos,prev) :
     'Use  and  to replay. Select two squares to explore a line.';
 }
 async function restart(clear = false) {

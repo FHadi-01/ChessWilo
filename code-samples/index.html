@@ -31,6 +31,11 @@
 <section class="panel">
   <div class="heading"><h1 id="title">Game review</h1><select aria-label="Search depth" id="depth"><option value="9">Quick � 9</option><option value="12" selected>Standard � 12</option><option value="16">Deep � 16</option></select></div>
   <div id="opening" class="opening" hidden></div>
+  <section class="summary-card" aria-labelledby="summary-title">
+    <div class="heading"><h2 id="summary-title">Game coach</h2><span class="muted">By game phase</span></div>
+    <div id="summary"></div>
+    <p id="summary-note"></p>
+  </section>
   <div class="engine">
     <div class="row"><b id="score">.</b><div><small>STOCKFISH 18 LITE</small><div id="status" role="status">Starting engine.</div></div><button id="pause">Pause</button></div>
     <progress id="progress" value="0" max="1"></progress>
