@@ -92,7 +92,7 @@
   function removeOverlays() {
     document.querySelectorAll('.chess-review-move-grade,.chess-review-analysis-arrows').forEach(node => node.remove());
   }
-  const colors = {best:'#80bc43',excellent:'#65ae4a',good:'#83b95e',great:'#658fb8',brilliant:'#22bda9',book:'#bd8a64',inaccuracy:'#e0bd3d',mistake:'#ed9943',miss:'#e46161',bad:'#df443e'};
+  const colors = {best:'#81b64c',excellent:'#69a842',good:'#90bd5b',great:'#658fb8',brilliant:'#22bda9',book:'#bd8a64',inaccuracy:'#e0bd3d',mistake:'#ed9943',miss:'#e46161',bad:'#df443e'};
   function drawGrade(id, board, nodes) {
     const ply = currentPly(nodes), grade = gradesByGame[id]?.find(move => move.ply === ply);
     const rect = grade?.to && squareRect(board, grade.to);
@@ -122,7 +122,7 @@
     svg.classList.add('chess-review-analysis-arrows');
     Object.assign(svg.style,{position:'fixed',inset:'0',width:'100vw',height:'100vh',zIndex:'2147483646',pointerEvents:'none',overflow:'visible'});
     svg.setAttribute('viewBox',`0 0 ${innerWidth} ${innerHeight}`);
-    const flipped = boardFlipped(board), side = Math.min(boardRect.width,boardRect.height)/8, colorsForMove=['#27c46b','#f0c52e','#ef5548'];
+    const flipped = boardFlipped(board), side = Math.min(boardRect.width,boardRect.height)/8, colorsForMove=['#81b64c','#f0c14b','#df5a4d'];
     for (const [i,uci] of candidates.slice(0,3).entries()) {
       if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(uci)) continue;
       const point = square => {
@@ -138,7 +138,7 @@
       const tip=document.createElementNS(svg.namespaceURI,'path');
       tip.setAttribute('d',`M ${x2} ${y2} L ${x2-ux*head-uy*wide} ${y2-uy*head+ux*wide} L ${x2-ux*head+uy*wide} ${y2-uy*head-ux*wide} Z`);tip.setAttribute('fill',color);tip.setAttribute('opacity','.42');svg.append(tip);
       const marker=document.createElementNS(svg.namespaceURI,'circle');marker.setAttribute('cx',x2);marker.setAttribute('cy',y2);marker.setAttribute('r',String(Math.max(9,side*.14)));marker.setAttribute('fill',color);marker.setAttribute('fill-opacity','.58');svg.append(marker);
-      const number=document.createElementNS(svg.namespaceURI,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+side*.055);number.setAttribute('text-anchor','middle');number.setAttribute('font-size',String(Math.max(10,side*.16)));number.setAttribute('font-weight','800');number.setAttribute('fill','#10201a');number.textContent=String(i+1);svg.append(number);
+      const number=document.createElementNS(svg.namespaceURI,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+side*.055);number.setAttribute('text-anchor','middle');number.setAttribute('font-size',String(Math.max(10,side*.16)));number.setAttribute('font-weight','800');number.setAttribute('fill','#262421');number.textContent=String(i+1);svg.append(number);
     }
     document.documentElement.append(svg);
   }
