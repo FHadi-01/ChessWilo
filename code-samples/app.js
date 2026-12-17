@@ -12,6 +12,9 @@ const button = (label, action) => {
 };
 let game, positions, cursor, flipped = false, chosen, branch = [];
 let engine, paused, busy, partial, generation = 0;
+let autoTimer = null, lastMoveSound = null;
+const prefs = Object.assign({arrows:false, hidePanel:false, animation:true, sound:true}, JSON.parse(localStorage.getItem('reviewPrefs') || '{}'));
+function savePrefs(){localStorage.setItem('reviewPrefs',JSON.stringify(prefs));}
 let retryState = null, gradePublishSignature = '';
 let archiveID = new URLSearchParams(location.search).get('game');
 
@@ -223,6 +226,8 @@ function retryMistake(index) {
 
 function drawBoard() {
   const {fen,move} = current();
+  document.body.classList.toggle('board-only',prefs.hidePanel);
+  if (move && lastMoveSound !== move.lan) { lastMoveSound=move.lan; if(prefs.sound) playMoveSound(move.captured); }
   const board = new Chess(fen);
   const targets = chosen ? board.moves({square:chosen, verbose:true}).map(m => m.to) : [];
   const frag = document.createDocumentFragment();
@@ -271,6 +276,7 @@ function drawBoard() {
     frag.append(cell);
   }
   $('board').replaceChildren(frag);
+  if(prefs.animation && move?.to) { const piece=$('board').querySelector(`[data-square="${move.to}"] img`); piece?.classList.add('piece-arrive'); }
   drawArrows();
   $('turn').textContent = posStatus(board);
   $('top').textContent = flipped ? game.White : game.Black;
@@ -283,7 +289,7 @@ function drawArrows() {
   const svg=$('arrows'), rect=$('board').getBoundingClientRect();
   svg.replaceChildren();
   svg.setAttribute('viewBox','0 0 800 800');
-  const scores=(current()?.candidates || current()?.score?.lines || []).filter(Boolean);
+  const scores=(prefs.arrows ? (current()?.candidates || current()?.score?.lines || []).filter(Boolean).slice(0,3) : (current()?.candidates || current()?.score?.lines || []).filter(Boolean).slice(0,1));
   const colors=['#81b64c','#f0c14b','#df5a4d'];
   scores.slice(0,3).forEach((line,i)=>{
     const uci=line?.best||line?.pv?.[0]; if(typeof uci!=='string'||uci.length<4)return;
@@ -297,6 +303,7 @@ function drawArrows() {
     const number=document.createElementNS(ns,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+6);number.setAttribute('text-anchor','middle');number.setAttribute('font-size','17');number.setAttribute('font-weight','800');number.setAttribute('fill','#262421');number.textContent=String(i+1);svg.append(number);
   });
 }
+function playMoveSound(capture=false){try{const ctx=new AudioContext(),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=capture?260:420;g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.07,ctx.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.11);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.12);}catch{}}
 function posStatus(board) {
   return current().score?.end || (board.turn() === 'w' ? 'White' : 'Black') + ' to move';
 }
@@ -617,6 +624,11 @@ $('next').onclick = () => go(cursor+1);
 $('end').onclick = () => go(positions.length-1);
 $('reset').onclick = () => go(cursor);
 $('flip').onclick = () => { flipped = !flipped; drawBoard(); };
+$('fullscreen').onclick=()=>{const el=$('.play'); if(!document.fullscreenElement)el.requestFullscreen?.(); else document.exitFullscreen?.();};
+$('autoplay').onclick=()=>{if(autoTimer){clearInterval(autoTimer);autoTimer=null;$('autoplay').textContent='▶ Play';}else{$('autoplay').textContent='⏸ Pause';autoTimer=setInterval(()=>{if(cursor>=positions.length-1){clearInterval(autoTimer);autoTimer=null;$('autoplay').textContent='▶ Play';}else go(cursor+1);},900);}};
+$('settings').onclick=()=>{$('arrows-setting').checked=prefs.arrows;$('hide-panel-setting').checked=prefs.hidePanel;$('animation-setting').checked=prefs.animation;$('sound-setting').checked=prefs.sound;$('settings-dialog').showModal();};
+$('settings-close').onclick=()=>$('settings-dialog').close();
+for(const [id,key] of [['arrows-setting','arrows'],['hide-panel-setting','hidePanel'],['animation-setting','animation'],['sound-setting','sound']])$(id).onchange=()=>{prefs[key]=$(id).checked;savePrefs();drawBoard();};
 $('critical').onclick = () => {
   const i = positions.findIndex((p,i) => i>cursor && p.mistake);
   go(i<0 ? positions.findIndex(p=>p.mistake) : i);
