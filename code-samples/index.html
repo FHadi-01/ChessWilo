@@ -12,7 +12,7 @@
 </head>
 <body>
 <header><div class="brand"><img src="icon.png" alt="">Chess Reviewer</div>
-<div class="header-actions"><button id="watch" hidden>Watch games</button><button id="import" class="primary">+ Import game</button></div></header>
+<div class="header-actions"><button id="watch" hidden>Watch games</button><button id="settings">Settings</button><button id="import" class="primary">+ Import game</button></div></header>
 <main>
 <section class="play">
   <div class="player"><i id="top-dot"></i><strong id="top"></strong><span id="result"></span></div>
@@ -22,7 +22,7 @@
   </div>
   <div class="player"><i id="bottom-dot"></i><strong id="bottom"></strong><span id="turn"></span></div>
   <nav aria-label="Replay">
-    <button id="flip" title="Flip board (F)">? Flip</button>
+    <button id="flip" title="Flip board (F)">↻ Flip</button><button id="fullscreen" title="Full screen board">⛶ Board</button><button id="autoplay" title="Play or pause game">▶ Play</button>
     <button id="start" aria-label="First position">|<</button>
     <button id="prev" aria-label="Previous move"><</button>
     <button id="next" aria-label="Next move">></button>
@@ -59,7 +59,7 @@
   <form id="lookup">
     <label id="platform-label">Platform<select id="platform"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select></label>
     <label id="user-label">Chess.com username<input id="user" placeholder="Username" maxlength="50" required autocomplete="off"></label>
-    <label id="date-label">Month (UTC)<input id="date" type="month" required></label>
+    <label id="date-label">Month (optional, UTC)<input id="date" type="month"></label>
     <button class="primary" id="search">Find games</button>
   </form>
   <p id="hint"></p>
@@ -71,6 +71,7 @@
     <div class="row"><button id="file-btn">Open PGN file</button><input type="file" accept=".pgn,.txt" id="file" hidden><button id="paste" class="primary">Review PGN</button></div>
   </div>
 </dialog>
+<dialog id="settings-dialog"><div class="heading"><h2>Review settings</h2><button id="settings-close" aria-label="Close">×</button></div><label><input id="arrows-setting" type="checkbox"> Show top three move arrows</label><label><input id="hide-panel-setting" type="checkbox"> Hide analysis panel (board only)</label><label><input id="animation-setting" type="checkbox"> Animate piece moves</label><label><input id="sound-setting" type="checkbox"> Play move and capture sounds</label></dialog>
 <dialog id="promotion"><h2>Promote pawn to</h2><form method="dialog"><button value="q">Queen</button> <button value="r">Rook</button> <button value="b">Bishop</button> <button value="n">Knight</button></form></dialog>
 </body>
 </html>
