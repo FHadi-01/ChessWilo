@@ -2,6 +2,7 @@
 // No engine suggestions or move grades are shown while a game is in progress.
 (() => {
   let sent = '', timer, enabled = false, gradesByGame = {};
+  let clickedPly = null, clickedGame = '';
   let observed = false;
   const visible = el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
   const gameId = () => location.pathname.match(/(?:^|\/)(?:game\/live|play\/game|live\/game)\/(\d+)(?:\/|$)/)?.[1];
@@ -37,6 +38,8 @@
     return moves;
   }
   function currentPly(nodes) {
+    const id=gameId();
+    if(clickedGame===id&&clickedPly!=null)return clickedPly;
     const selected = nodes.findIndex(node => node.matches('.selected,.current,.active,[aria-current="true"],[aria-selected="true"]') ||
       node.querySelector('.selected,.current,.active,[aria-current="true"],[aria-selected="true"]'));
     if (selected < 0) return nodes.length;
@@ -141,6 +144,16 @@
   function schedule() {
     if (!timer) timer = setTimeout(() => { timer = null; inspect(); }, 250);
   }
+  document.addEventListener('click',event=>{
+    const node=event.target.closest?.('.node[data-ply],.move[data-ply],.node.white,.node.black');
+    const list=node?.closest('wc-simple-move-list,wc-move-list,.move-list,.move-list-wrapper,.vertical-move-list');
+    if(node&&list){
+      const nodes=moveNodes(),index=nodes.indexOf(node),ply=Number(node.dataset.ply);
+      clickedPly=Number.isFinite(ply)&&ply>0?ply:index>=0?index+1:null;
+      clickedGame=gameId();
+    }else{clickedPly=null;clickedGame='';}
+    schedule();
+  },true);
   const observer = new MutationObserver(schedule);
   function observe() {
     if (observed || !document.body) return;
