@@ -141,7 +141,9 @@ function select(sq) {
     if (current() !== pos || !move) return;
     chess.move(move);
     const cmd = pos.command + (pos.command.includes(' moves ') ? ' ' : ' moves ') + move.lan;
-    branch.push(position(chess, cmd, move));
+    const next=position(chess, cmd, move);
+    branch.push(next);
+    gradeVariation(next,pos);
     checkRetry(move.lan);
     chosen = null;
     if (!paused) restart();
@@ -163,7 +165,9 @@ function playUci(uci) {
   catch { return; }
   if (!move) return;
   const cmd = pos.command + (pos.command.includes(' moves ') ? ' ' : ' moves ') + move.lan;
-  branch.push(position(chess, cmd, move));
+  const next=position(chess, cmd, move);
+  branch.push(next);
+  gradeVariation(next,pos);
   chosen = null;
   checkRetry(move.lan);
   if (!paused) restart();
@@ -206,7 +210,7 @@ function drawBoard() {
       cell.append(img);
       img.ondragstart = e => e.dataTransfer.setData('text/plain',sq);
     }
-    const reviewed=branch.length?null:positions?.[cursor];
+    const reviewed=current();
     if(reviewed?.move?.to===sq&&reviewed.grade){
       const badge=document.createElement('span');
       badge.className='piece-grade-icon '+reviewed.grade.className;
@@ -324,8 +328,7 @@ function paintChart() {
 }
 function updatePieceGradeBadge() {
   document.querySelectorAll('.piece-grade-icon').forEach(el=>el.remove());
-  if(branch.length)return;
-  const p=positions?.[cursor];
+  const p=current();
   if(!p?.move?.to||!p.grade)return;
   const square=$('board').querySelector(`[data-square="${p.move.to}"]`);
   if(!square)return;
@@ -335,6 +338,17 @@ function updatePieceGradeBadge() {
   badge.title=`${p.grade.name} move - ${scoreText(p.score)}`;
   square.title=`${p.grade.name} move, evaluation ${scoreText(p.score)}`;
   square.append(badge);
+}
+function gradeVariation(p,prev) {
+  if(!p?.move||!prev?.score)return;
+  const before=prev.score,after=p.score;
+  const sign=p.move.color==='w'?1:-1;
+  const loss=after&&Number.isFinite(before.cp)&&Number.isFinite(after.cp)
+    ? Math.max(0,(Math.tanh(before.cp/600)-Math.tanh(after.cp/600))*sign):0;
+  p.loss=loss;
+  p.bestMove=before.best===p.move.lan;
+  p.stage=phaseFor(prev.fen,cursor+branch.length);
+  p.grade=classifyMove(p,prev);
 }
 function quality(loss) {
   if(loss>=.7)return {icon:'??',name:'Blunder',className:'bad'};
@@ -542,6 +556,7 @@ async function restart(clear = false) {
       });
       if (id !== generation) return;
       pos.score = result;
+      if(branch.length&&pos===branch.at(-1))gradeVariation(pos,branch.length>1?branch.at(-2):positions[cursor]);
       paintChart();
       publishReviewGrades();
     }
@@ -727,4 +742,3 @@ async function boot() {
   if (archiveID) { openDialog(); report(Error('Game expired from recent history. Find it by player and month.')); }
 }
 boot().catch(e => { openDialog(); report(e); });
-
