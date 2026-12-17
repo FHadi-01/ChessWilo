@@ -369,11 +369,6 @@ function phaseFor(fen, ply) {
   if((queens===0&&nonPawn<=38)||nonPawn<=14)return 'Endgame';
   return ply<=20?'Opening':'Middlegame';
 }
-function centipawnLoss(p,prev) {
-  if(!p?.score||!prev?.score||!Number.isFinite(p.score.cp)||!Number.isFinite(prev.score.cp))return null;
-  const side=p.move?.color==='w'?1:-1;
-  return Math.max(0,(prev.score.cp-p.score.cp)*side);
-}
 function classifyMove(p, prev) {
   const loss=Math.max(0,p.loss||0), q=quality(loss);
   if(!prev?.score)return q;
@@ -394,10 +389,8 @@ function phaseSummary() {
   const cards=[['w',game.White||'White'],['b',game.Black||'Black']].map(([color,name])=>{
     const allMoves=positions.slice(1).filter(p=>p.move?.color===color);
     const moves=allMoves.filter(p=>Number.isFinite(p.loss));
-    // Compare each move's evaluation with the position immediately before it.
-    const validLosses=allMoves.map(p=>centipawnLoss(p,positions[positions.indexOf(p)-1])).filter(Number.isFinite);
-    const avg=validLosses.length?validLosses.reduce((n,value)=>n+value,0)/validLosses.length:null;
-    const band=avg==null?'Not enough analysis':avg<10?'1900-2200':avg<20?'1600-1900':avg<35?'1300-1600':avg<60?'1000-1300':'Below 1000';
+    const avg=moves.length?moves.reduce((n,p)=>n+p.loss,0)/moves.length:null;
+    const band=avg==null?'Not enough analysis':avg<.01?'2100-2300':avg<.035?'1800-2100':avg<.075?'1500-1800':avg<.14?'1200-1500':avg<.23?'900-1200':'Below 900';
     const card=document.createElement('div');card.className='phase-player';
     const title=document.createElement('strong');title.textContent=name;
     const rating=document.createElement('span');rating.textContent=moves.length<allMoves.length?'Provisional estimate '+band:'Estimated performance '+band;
@@ -412,7 +405,7 @@ function phaseSummary() {
     return card;
   });
   $('summary').replaceChildren(...cards);
-  $('summary-note').textContent='Performance is a rough estimate from average centipawn loss, not an official rating.';
+  $('summary-note').textContent='Performance is a rough engine estimate, not an official rating.';
 }
 function publishReviewGrades() {
   if(!extension||!archiveID||!positions?.length)return;
