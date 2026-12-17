@@ -22,5 +22,5 @@ The SVG piece artwork is by Colin M. L. Burnett and is distributed under GPL ver
 
 ## Notices
 
-These components keep their own copyrights and license terms. See also the repository-level [third-party notices](../../THIRD_PARTY_NOTICES.md). Chess Reviewer's project-level license has not yet been selected.
+These components keep their own copyrights and license terms. See also the repository-level [third-party notices](../../THIRD_PARTY_NOTICES.md). The repository's [MIT License](../../LICENSE) covers the original project code; these third-party components remain under the licenses identified above.
 
