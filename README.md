@@ -9,6 +9,7 @@ Chess Reviewer is a Chrome extension for reviewing completed standard chess game
 - Explore alternate lines, retry mistakes, and step through the game with the keyboard or move list.
 - Optionally watch a Chess.com username for completed games. When a game is detected, the extension can open a review in an inactive tab.
 - Show completed-game move badges on supported Chess.com analysis boards.
+- Start local analysis from the visible move list on a supported Chess.com analysis board, even when the game is absent from the public archive.
 - Use the bundled Opera Game to try the reviewer without connecting an account.
 
 Ratings and move labels are estimates from the bundled engine and the selected analysis depth. They are not official ratings and do not reproduce Chess.com's analysis system.
@@ -33,7 +34,7 @@ For detailed controls and troubleshooting, see [Getting started](code-samples/GE
 
 ## Permissions and privacy
 
-The extension requests `storage` and `alarms`, and access to `api.chess.com` for public game archives. Its content script runs only on the Chess.com page patterns listed in [`manifest.json`](code-samples/manifest.json) to detect completed games and display review badges.
+The extension requests `storage` and `alarms`, and access to `api.chess.com` for public game archives. Its content script runs only on the Chess.com page patterns listed in [`manifest.json`](code-samples/manifest.json) to read the visible move list on analysis pages, detect completed games, and display review badges.
 
 Stockfish analysis runs locally in a Web Worker. The extension stores the watch preference and up to 12 recent game records in Chrome local storage. Archive searches send the requested username and month to Chess.com's public API. Manually imported PGNs are processed in the browser. The extension has no analytics service and does not load remote scripts.
 
