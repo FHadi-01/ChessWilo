@@ -279,8 +279,9 @@ function drawBoard() {
   if(prefs.animation && move?.to) { const piece=$('board').querySelector(`[data-square="${move.to}"] img`); piece?.classList.add('piece-arrive'); }
   drawArrows();
   $('turn').textContent = posStatus(board);
-  $('top').textContent = flipped ? game.White : game.Black;
-  $('bottom').textContent = flipped ? game.Black : game.White;
+  const topName=flipped?game.White:game.Black, bottomName=flipped?game.Black:game.White;
+  $('top').textContent = topName + '  ' + ((flipped?game.WhiteElo:game.BlackElo)||'—');
+  $('bottom').textContent = bottomName + '  ' + ((flipped?game.BlackElo:game.WhiteElo)||'—');
   $('top-dot').style.background = flipped ? 'white' : 'black';
   $('bottom-dot').style.background = flipped ? 'black' : 'white';
   $('balance').parentNode.style.flexDirection = flipped ? 'column' : 'column-reverse';
