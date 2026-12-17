@@ -318,13 +318,16 @@ function drawBoard() {
   }
   drawArrows();
   $('turn').textContent = posStatus(board);
-  const topName=flipped?game.White:game.Black, bottomName=flipped?game.Black:game.White;
-  $('top').textContent = topName + '  ' + ((flipped?game.WhiteElo:game.BlackElo)||'—');
-  $('bottom').textContent = bottomName + '  ' + ((flipped?game.BlackElo:game.WhiteElo)||'—');
   for(const [id,color] of [['top',flipped?'w':'b'],['bottom',flipped?'b':'w']]) {
-    const link=$(id); link.href=profileUrl(game[color==='w'?'White':'Black']);
-    const photo=$(id+'-photo'),src=game[color==='w'?'WhitePhoto':'BlackPhoto'];
-    photo.src=src||'icon.png'; photo.alt='';
+    const player=color==='w'?'White':'Black';
+    const link=$(id);
+    link.href=profileUrl(game[player]);
+    let photo=$(id+'-photo');
+    if(!photo){photo=document.createElement('img');photo.id=id+'-photo';photo.alt='';}
+    const label=document.createElement('strong');
+    label.textContent=(game[player]||player)+'  '+(game[player+'Elo']||'—');
+    link.replaceChildren(photo,label);
+    photo.src=game[player+'Photo']||'icon.png';
   }
   $('top-dot').style.background = flipped ? 'white' : 'black';
   $('bottom-dot').style.background = flipped ? 'black' : 'white';
