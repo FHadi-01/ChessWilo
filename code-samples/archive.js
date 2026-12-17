@@ -59,9 +59,9 @@ export async function gamesFor(user, date, provider='chesscom') {
   const games=fetched.flatMap(x=>x.games||[]);
   if (!Array.isArray(games)) throw Error('Unexpected Chess.com response.');
   return games.filter(g => g.rules === 'chess' && g.end_time && g.pgn &&
-      /\\[Result\\s+"(1-0|0-1|1\\/2-1\\/2)"\\]/.test(g.pgn))
+      /\[Result\s+"(1-0|0-1|1\/2-1\/2)"\]/.test(g.pgn))
     .map(g => ({
-      id: g.url?.match(/\\/(\\d+)\\/?(?:[?#].*)?$/)?.[1],
+      id: g.url?.match(/\/(\d+)\/?(?:[?#].*)?$/)?.[1],
       end: g.end_time, pgn: g.pgn, white: g.white.username, black: g.black.username
     })).filter(g => g.id).sort((a,b) => b.end - a.end);
 }
