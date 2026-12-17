@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Chess Reviewer",
   "description": "Review completed chess games with local Stockfish analysis and optional Chess.com game watching.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "minimum_chrome_version": "120",
   "action": {
     "default_title": "Open Chess Reviewer"
