@@ -195,13 +195,21 @@ function drawBoard() {
     cell.setAttribute('aria-label', sq + (piece ? ' ' + piece.color + piece.type : ''));
     if ([move?.from, move?.to].includes(sq)) cell.classList.add('last');
     if (sq === chosen) cell.classList.add('selected');
-    if (targets.includes(sq)) cell.classList.add('target');
+    if (targets.includes(sq)) cell.classList.add(board.get(sq) ? 'target-capture' : 'target');
     if (piece) {
       const img = new Image();
       img.alt = '';
       img.src = 'pieces/' + piece.color + piece.type.toUpperCase() + '.svg';
       cell.append(img);
       img.ondragstart = e => e.dataTransfer.setData('text/plain',sq);
+    }
+    const reviewed=branch.length?null:positions?.[cursor];
+    if(reviewed?.move?.to===sq&&reviewed.grade){
+      const badge=document.createElement('span');
+      badge.className='piece-grade-icon '+reviewed.grade.className;
+      badge.textContent=reviewed.grade.icon;
+      badge.title=`${reviewed.grade.name} move - ${scoreText(reviewed.score)}`;
+      cell.append(badge);
     }
     cell.ondragover = e => e.preventDefault();
     cell.ondrop = e => {
