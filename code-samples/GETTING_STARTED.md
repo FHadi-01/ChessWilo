@@ -1,11 +1,43 @@
-# Installation and troubleshooting
+# Getting started and troubleshooting
 
-Follow the [Chrome instructions](../README.md). Select the extracted folder that directly contains manifest.json. Keep vendor, pieces, css and assets together. No build or npm install is required.
+## Install the extension
 
-**Web mode** supports manual import and analysis. From the repository root run `python -m http.server 8000 --bind 127.0.0.1 --directory code-samples`, then open http://127.0.0.1:8000/. Watch games requires the Chrome extension. Opening index.html as a file can block module loading and WebAssembly.
+Follow the [Chrome setup steps](../README.md#install-in-chrome). In **Load unpacked**, select this `code-samples` folder, which contains `manifest.json`. Keep the folder in place while the extension is installed.
 
-**No automatic review** — Check the username, refresh the play page after installation, and keep Chrome running. Page detection depends on the English result dialog and a complete readable move list. The fallback public archive may update much later. For immediate review, import the completed game's PGN.
+After updating files, open `chrome://extensions`, click **Reload** for Chess Reviewer, then refresh open Chess Reviewer and Chess.com tabs.
 
-**Stockfish unavailable** — Confirm that both stockfish-18-lite-single.js and stockfish-18-lite-single.wasm are present in vendor. Reload the extension and reopen its page. Use Quick on slower machines.
+## Use as a local web app
 
-**No archive results** — Check the username and the UTC month. Games outside the public standard archive, including many computer games, require manual PGN import.
+Manual PGN review works without installing the extension. From the repository root, run:
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1 --directory code-samples
+```
+
+Open `http://127.0.0.1:8000/`. Keep the terminal window open while using the page. The **Watch games** feature and Chess.com page badges require the Chrome extension. Opening `index.html` directly as a file can prevent JavaScript modules or WebAssembly from loading.
+
+## Troubleshooting
+
+### A game is not detected automatically
+
+- Confirm that watching is enabled for the correct Chess.com username.
+- Refresh the Chess.com play tab after installing or reloading the extension.
+- Keep Chrome open. The page detector relies on Chess.com markup and may miss games if the result dialog or move list is unavailable.
+- The public archive can be delayed. Search by username and the UTC month in **Import game**, or import the game's PGN directly.
+
+### The archive search returns no game
+
+Check the spelling of the username and the UTC month in which the game ended. The public monthly archive may omit private, variant, or computer games. Use PGN import for those games.
+
+### Engine analysis does not start
+
+Confirm that `vendor/stockfish-18-lite-single.js` and `vendor/stockfish-18-lite-single.wasm` are present. Reload the extension and reopen the review. If analysis is slow, choose **Quick** depth.
+
+### Review badges do not appear on Chess.com
+
+The badges are for completed games on supported analysis pages. Confirm the extension is enabled, the game has been reviewed, and the Chess.com tab was refreshed after the extension was installed or reloaded. Automatic page detection is best effort; importing the PGN into Chess Reviewer remains available.
+
+## Limits
+
+One game per import is supported, up to 800 half-moves and 500 KB of PGN text. Chess.com archive imports may not include all PGN metadata, such as clocks, comments, or ratings. For those details, import the original PGN file.
+
