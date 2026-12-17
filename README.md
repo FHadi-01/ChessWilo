@@ -4,7 +4,7 @@ Chess Reviewer is a Chrome extension for reviewing completed standard chess game
 
 ## Features
 
-- Review a finished game from the Chess.com public archive, or import a PGN file or paste PGN text.
+- Find and review finished standard games from Chess.com or Lichess public archives, or import a PGN file or paste PGN text.
 - See evaluations, the top three engine moves, move-quality labels, and opening names on the review board.
 - Explore alternate lines, retry mistakes, and step through the game with the keyboard or move list.
 - Optionally watch a Chess.com username for completed games. When a game is detected, the extension can open a review in an inactive tab.
@@ -25,7 +25,7 @@ The extension does not require npm, a build step, or a local server. Keep the ex
 
 ## Review a game
 
-- Select **Import game** to search by Chess.com username and UTC month, filter recent games, open a PGN file, or paste a single PGN.
+- Select **Import game** to choose Chess.com or Lichess, search a username and UTC month, filter matching games, open a PGN file, or paste a single PGN.
 - Click a move to jump to it. Use the replay buttons, arrow keys, Home/End, or `F` to flip the board.
 - Click an engine choice to play it on the board. Select a piece and destination square, or drag a piece, to explore a line. Select **Return** to resume the recorded game.
 - Scores are shown from White's perspective: positive favors White, negative favors Black. `M` indicates a forced mate. Engine depth is a target; actual depth can vary with device speed.
@@ -34,9 +34,9 @@ For detailed controls and troubleshooting, see [Getting started](code-samples/GE
 
 ## Permissions and privacy
 
-The extension requests `storage` and `alarms`, and access to `api.chess.com` for public game archives. Its content script runs only on the Chess.com page patterns listed in [`manifest.json`](code-samples/manifest.json) to read the visible move list on analysis pages, detect completed games, and display review badges.
+The extension requests `storage` and `alarms`, and access to the Chess.com and Lichess public game APIs for archive searches. Archive searches send the selected username and month to the chosen provider. Its content script runs only on the Chess.com page patterns listed in [`manifest.json`](code-samples/manifest.json) to read visible moves on analysis pages, detect completed games, and display review badges.
 
-Stockfish analysis runs locally in a Web Worker. The extension stores the watch preference and up to 12 recent game records in Chrome local storage. Archive searches send the requested username and month to Chess.com's public API. Manually imported PGNs are processed in the browser. The extension has no analytics service and does not load remote scripts.
+Stockfish analysis runs locally in a Web Worker. The extension stores the watch preference and up to 12 recent game records in Chrome local storage. Manually imported PGNs are processed in the browser. The extension has no analytics service and does not load remote scripts.
 
 Chess Reviewer is designed for post-game study. It does not play moves for you or provide move suggestions during a live game.
 
