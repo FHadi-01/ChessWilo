@@ -35,6 +35,21 @@ async function reviewCurrent(msg, sender) {
     }
     if (game) await db.set({recent:[game,...recent.filter(item=>String(item.id)!==id)].slice(0,12)});
   }
+  if (!game && Array.isArray(msg.moves) && msg.moves.length > 0 && msg.moves.length <= 800) {
+    const board = new Chess();
+    try {
+      for (const san of msg.moves) {
+        if (typeof san !== 'string' || san.length > 10) throw Error('Invalid move');
+        board.move(san, {strict:true});
+      }
+    } catch { return {ok:false}; }
+    board.setHeader('Event','Chess.com Analysis');
+    board.setHeader('White','White');
+    board.setHeader('Black','Black');
+    board.setHeader('Result','*');
+    game = {id, white:'White', black:'Black', pgn:board.pgn(), end:Math.floor(Date.now()/1000), local:true};
+    await db.set({recent:[game,...recent.filter(item=>String(item.id)!==id)].slice(0,12)});
+  }
   return game ? {ok:true} : {ok:false};
 }
 
