@@ -57,7 +57,8 @@
 <dialog id="dialog">
   <div class="heading"><h2 id="dialog-title">Import game</h2><button id="close" aria-label="Close">?</button></div>
   <form id="lookup">
-    <label>Chess.com username<input id="user" placeholder="Username" maxlength="50" required autocomplete="off"></label>
+    <label id="platform-label">Platform<select id="platform"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select></label>
+    <label id="user-label">Chess.com username<input id="user" placeholder="Username" maxlength="50" required autocomplete="off"></label>
     <label id="date-label">Month (UTC)<input id="date" type="month" required></label>
     <button class="primary" id="search">Find games</button>
   </form>
