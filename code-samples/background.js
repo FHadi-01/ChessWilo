@@ -98,10 +98,12 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     } else if (msg.type === 'grades') {
       const id=String(msg.id||'');
       if(!/^\d{3,}$/.test(id)||!Array.isArray(msg.moves)||!msg.moves.length||msg.moves.length>800)throw Error('Invalid review move grades.');
-      const valid=msg.moves.every((m,i)=>m&&m.ply===i+1&&/^[a-h][1-8]$/.test(m.to)&&typeof m.name==='string'&&m.name.length<24&&typeof m.icon==='string'&&m.icon.length<8);
+      const valid=msg.moves.every(m=>m&&Number.isInteger(m.ply)&&m.ply>=1&&m.ply<=800&&/^[a-h][1-8]$/.test(m.to)&&typeof m.name==='string'&&m.name.length<24&&typeof m.icon==='string'&&m.icon.length<8)&&new Set(msg.moves.map(m=>m.ply)).size===msg.moves.length;
       if(!valid)throw Error('Invalid review move grades.');
       const {reviewGrades={}}=await db.get('reviewGrades');
-      const next={...reviewGrades,[id]:msg.moves};
+      const merged=new Map((reviewGrades[id]||[]).map(move=>[move.ply,move]));
+      for(const move of msg.moves)merged.set(move.ply,move);
+      const next={...reviewGrades,[id]:[...merged.values()].sort((a,b)=>a.ply-b.ply)};
       const ids=Object.keys(next);
       for(const old of ids.slice(0,Math.max(0,ids.length-20)))delete next[old];
       await db.set({reviewGrades:next});

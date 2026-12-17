@@ -301,8 +301,9 @@ function paintChart() {
     p.btn.classList.toggle('current',cursor===i);
     p.stage=phaseFor(p.fen,i);
     if(!s){p.loss=null;p.grade=null;p.mark.textContent='';p.mark.title='Waiting for engine analysis';continue;}
+    if(!prev){p.loss=null;p.grade=null;p.mark.textContent='';p.mark.title='Waiting for the position before this move';continue;}
     const sign=p.move.color==='w'?1:-1;
-    const loss=prev&&s&&prev.best!==p.move.lan&&Number.isFinite(prev.cp)&&Number.isFinite(s.cp)
+    const loss=s&&prev.best!==p.move.lan&&Number.isFinite(prev.cp)&&Number.isFinite(s.cp)
       ? Math.max(0,(Math.tanh(prev.cp/600)-Math.tanh(s.cp/600))*sign) : 0;
     p.mistake=loss>=.22;
     p.loss=loss;
@@ -391,17 +392,18 @@ function phaseSummary() {
 }
 function publishReviewGrades() {
   if(!extension||!archiveID||!positions?.length)return;
-  const moves=positions.slice(1).map((p,i)=>({
+  const moves=positions.slice(1).flatMap((p,i)=>p.grade?[{
     ply:i+1, to:p.move?.to, san:p.move?.san,
-    icon:p.grade?.icon, name:p.grade?.name, className:p.grade?.className||'',
+    icon:p.grade.icon, name:p.grade.name, className:p.grade.className||'',
     evaluation:scoreText(p.score)
-  }));
+  }]:[]);
   if(!moves.length||moves.some(m=>!m.to||!m.name))return;
   const signature=JSON.stringify(moves);
   if(signature===gradePublishSignature)return;
   gradePublishSignature=signature;
   chrome.runtime.sendMessage({type:'grades',id:String(archiveID),moves})
-    .catch(e=>console.warn('[Chess Reviewer] Could not publish move badges',e));
+    .then(reply=>{if(!reply?.ok){gradePublishSignature='';console.warn('[Chess Reviewer] Could not publish move badges',reply?.error);}})
+    .catch(e=>{gradePublishSignature='';console.warn('[Chess Reviewer] Could not publish move badges',e);});
 }
 function explanation(p, prev) {
   if(!prev?.score||!p?.score)return '';
@@ -540,6 +542,7 @@ async function restart(clear = false) {
       if (id !== generation) return;
       pos.score = result;
       paintChart();
+      publishReviewGrades();
     }
   } catch (e) {
     if (id !== generation) return;
