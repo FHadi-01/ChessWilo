@@ -284,7 +284,7 @@ function drawArrows() {
   svg.replaceChildren();
   svg.setAttribute('viewBox','0 0 800 800');
   const scores=(current()?.candidates || current()?.score?.lines || []).filter(Boolean);
-  const colors=['#27c46b','#f0c52e','#ef5548'];
+  const colors=['#81b64c','#f0c14b','#df5a4d'];
   scores.slice(0,3).forEach((line,i)=>{
     const uci=line?.best||line?.pv?.[0]; if(typeof uci!=='string'||uci.length<4)return;
     const sq=(name)=>{const file='abcdefgh'.indexOf(name[0]),rank=Number(name[1])-1;const x=flipped?7-file:file,y=flipped?rank:7-rank;return [x*100+50,y*100+50]};
@@ -294,7 +294,7 @@ function drawArrows() {
     const path=document.createElementNS(ns,'path');path.setAttribute('d',`M ${x1} ${y1} L ${ex} ${ey}`);path.setAttribute('stroke',colors[i]);path.setAttribute('stroke-width','15');path.setAttribute('stroke-linecap','round');path.setAttribute('opacity','.38');svg.append(path);
     const head=document.createElementNS(ns,'path');head.setAttribute('d',`M ${x2} ${y2} L ${x2-dx/len*34-dy/len*22} ${y2-dy/len*34+dx/len*22} L ${x2-dx/len*34+dy/len*22} ${y2-dy/len*34-dx/len*22} Z`);head.setAttribute('fill',colors[i]);head.setAttribute('opacity','.43');svg.append(head);
     const badge=document.createElementNS(ns,'circle');badge.setAttribute('cx',x2);badge.setAttribute('cy',y2);badge.setAttribute('r','15');badge.setAttribute('fill',colors[i]);badge.setAttribute('fill-opacity','.58');svg.append(badge);
-    const number=document.createElementNS(ns,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+6);number.setAttribute('text-anchor','middle');number.setAttribute('font-size','17');number.setAttribute('font-weight','800');number.setAttribute('fill','#101617');number.textContent=String(i+1);svg.append(number);
+    const number=document.createElementNS(ns,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+6);number.setAttribute('text-anchor','middle');number.setAttribute('font-size','17');number.setAttribute('font-weight','800');number.setAttribute('fill','#262421');number.textContent=String(i+1);svg.append(number);
   });
 }
 function posStatus(board) {
@@ -334,7 +334,7 @@ function paintChart() {
     const style = p.bar.firstChild.style;
     style.bottom = (50+Math.min(v,0)) + '%';
     style.height = s ? Math.max(2,Math.abs(v))+'%' : '0';
-    style.background = v >= 0 ? '#dce8de' : '#728e95';
+    style.background = v >= 0 ? '#81b64c' : '#625e57';
     if (!i) continue;
     p.btn.classList.toggle('current',cursor===i);
     p.stage=phaseFor(p.fen,i);
