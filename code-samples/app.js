@@ -1,6 +1,6 @@
 import {Chess} from './vendor/chess.js';
 import {Engine} from './engine.js';
-import {month, gamesFor, username} from './archive.js';
+import {month, gamesFor, username, lichessUsername} from './archive.js';
 
 const $ = id => document.getElementById(id);
 const extension = location.protocol === 'chrome-extension:';
@@ -638,6 +638,13 @@ document.addEventListener('keydown', e => {
 
 let watching = false, lookupId = 0;
 $('date').max = $('date').value = month();
+function updateProviderFields() {
+  const lichess = !watching && $('platform').value === 'lichess';
+  $('user-label').firstChild.textContent = lichess ? 'Lichess username' : 'Chess.com username';
+  $('user').placeholder = lichess ? 'Lichess username' : 'Chess.com username';
+  $('user').maxLength = lichess ? 30 : 50;
+}
+$('platform').onchange = updateProviderFields;
 function report(e) {
   console.error('[Chess Reviewer]', e?.stack || e);
   $('error').textContent = e?.message || String(e);
@@ -645,11 +652,14 @@ function report(e) {
 function openDialog(mode=false) {
   ++lookupId;
   watching = mode;
+  $('platform-label').hidden = mode;
+  if (mode) $('platform').value = 'chesscom';
+  updateProviderFields();
   $('dialog-title').textContent = mode ? 'Watch finished games' : 'Import game';
   $('manual').hidden = $('date-label').hidden = $('date').disabled = mode;
   $('search').textContent = mode ? 'Start watching' : 'Find games';
   $('hint').textContent = mode ? 'Open a background review when Chess.com shows a game result. Check the public archive every minute as a fallback. Refresh existing play tabs after installing.' :
-    'Choose a player and month, or open a PGN directly. The public archive can be delayed.';
+    'Search Chess.com or Lichess by username and UTC month, or import a PGN. Lichess searches return up to 300 games.';
   $('error').textContent = '';
   $('search').disabled = false;
   $('watch-options').hidden = !mode || !activeUser;
@@ -670,11 +680,11 @@ function imported(pgn, source, black) {
     $('pgn').value = '';
   } catch(e) { report(e); }
 }
-function showGames(games, user) {
+function showGames(games, user, provider='chesscom') {
   const list = $('list');
   list.replaceChildren();
   if (!games.length) {
-    list.textContent = 'No finished standard games found. Choose another month or import a PGN.';
+    list.textContent = 'No finished standard games found for that player and month. Choose another month or import a PGN.';
     return;
   }
   const filter = document.createElement('input');
@@ -688,7 +698,8 @@ function showGames(games, user) {
     rows.replaceChildren(...matches.slice(0,100).map(g => {
       const when = new Date(g.end*1000).toLocaleString();
       const pair = g.white+' vs '+g.black;
-      return button(pair+' � '+when, () => imported(g.pgn,'Chess.com � '+g.id, g.black.toLowerCase() === user));
+      const source = provider === 'lichess' ? 'Lichess' : 'Chess.com';
+      return button(pair+' � '+when, () => imported(g.pgn,source+' � '+g.id,g.black.toLowerCase() === user.toLowerCase()));
     }));
     if (!matches.length) rows.textContent = 'No match in this archive.';
     if (matches.length > 100) rows.append('Showing the newest 100 matches. Filter to narrow the list.');
@@ -702,7 +713,8 @@ $('lookup').onsubmit = async e => {
   $('error').textContent = '';
   $('search').disabled = true;
   try {
-    const user = username($('user').value);
+    const provider = watching ? 'chesscom' : $('platform').value;
+    const user = provider === 'lichess' ? lichessUsername($('user').value) : username($('user').value);
     if (watching) {
       const reply = await chrome.runtime.sendMessage({type:'watch',user});
       if (reply.error) throw Error(reply.error);
@@ -717,8 +729,8 @@ $('lookup').onsubmit = async e => {
       }
     } else {
       $('list').textContent = 'Fetching finished games.';
-      const games = await gamesFor(user,$('date').value);
-      if (id === lookupId) showGames(games,user);
+      const games = await gamesFor(user,$('date').value,provider);
+      if (id === lookupId) showGames(games,user,provider);
     }
   } catch(e) {
     if (id === lookupId) { $('list').replaceChildren(); report(e); }
