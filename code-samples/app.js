@@ -391,8 +391,19 @@ function explanation(p, prev) {
   else if(moved?.type==='k'&&!before.isCheck()&&pawnLoss>=.12)why='Moving the king now exposes it; castling or developing a piece keeps it safer.';
   else if(p.stage==='Opening'&&['n','b'].includes(moved?.type)&&pawnLoss>=.12)why=`This development move concedes about ${pawnLoss.toFixed(1)} pawns. Develop toward the centre and prepare to castle.`;
   else if(pawnLoss>=2)why=`The evaluation swings about ${pawnLoss.toFixed(1)} pawns. The opponent now has a concrete tactical or material advantage.`;
-  else why=`This move gives the opponent a more useful continuation and drops about ${pawnLoss.toFixed(1)} pawns of engine evaluation.`;
-  return label.name+'. '+why+(best?' Stockfish prefers '+best+'.':'');
+  else why=`Your ${pieceName(moved)} move ${p.move.san} to ${p.move.to} drops about ${pawnLoss.toFixed(1)} pawns of engine evaluation.`;
+  const replyUci=p.score.best||p.score.pv?.[0];
+  let replyNote='';
+  if(replyUci){
+    const replyBoard=new Chess(p.fen);
+    try {
+      const reply=replyBoard.move({from:replyUci.slice(0,2),to:replyUci.slice(2,4),promotion:replyUci[4]});
+      if(reply?.captured)replyNote=` The opponent's best reply is ${reply.san}, winning your ${pieceName({type:reply.captured})} on ${reply.to}.`;
+      else if(reply?.san?.includes('+'))replyNote=` The engine's best reply is ${reply.san}, checking your king.`;
+      else if(reply)replyNote=` The engine's best reply is ${reply.san}.`;
+    } catch {}
+  }
+  return label.name+'. '+why+replyNote+(best?' Stockfish prefers '+best+'.':'');
 }
 function pieceName(piece){return ({p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'})[piece?.type]||'piece';}
 function describeStrongMove(p,prev,label){
