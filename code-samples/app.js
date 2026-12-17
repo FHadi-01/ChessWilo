@@ -325,7 +325,7 @@ function drawBoard() {
     let photo=$(id+'-photo');
     if(!photo){photo=document.createElement('img');photo.id=id+'-photo';photo.alt='';}
     const label=document.createElement('strong');
-    label.textContent=(game[player]||player)+'  '+(game[player+'Elo']||'—');
+    label.textContent=`${game[player]||player} (${game[player+'Elo']||'—'})`;
     link.replaceChildren(photo,label);
     photo.src=game[player+'Photo']||'icon.png';
   }
@@ -352,7 +352,32 @@ function drawArrows() {
     const number=document.createElementNS(ns,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+6);number.setAttribute('text-anchor','middle');number.setAttribute('font-size','17');number.setAttribute('font-weight','800');number.setAttribute('fill','#262421');number.textContent=String(i+1);svg.append(number);
   });
 }
-function playMoveSound(capture=false){try{const ctx=new AudioContext(),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=capture?260:420;g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.07,ctx.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.11);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.12);}catch{}}
+let moveAudioContext;
+function playMoveSound(capture=false){
+  try{
+    const ctx=moveAudioContext ||= new (window.AudioContext||window.webkitAudioContext)();
+    if(ctx.state==='suspended')ctx.resume();
+    const now=ctx.currentTime, pitch=capture?470:310, length=capture?.13:.105;
+    const tone=ctx.createOscillator(), body=ctx.createGain();
+    tone.type='triangle';
+    tone.frequency.setValueAtTime(pitch*1.2,now);
+    tone.frequency.exponentialRampToValueAtTime(pitch,now+.025);
+    body.gain.setValueAtTime(.0001,now);
+    body.gain.exponentialRampToValueAtTime(.075,now+.003);
+    body.gain.exponentialRampToValueAtTime(.0001,now+length);
+    tone.connect(body).connect(ctx.destination);
+    tone.start(now);tone.stop(now+length+.01);
+    const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.022),ctx.sampleRate);
+    const samples=buffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(1-i/samples.length);
+    const knock=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),attack=ctx.createGain();
+    knock.buffer=buffer;filter.type='bandpass';filter.frequency.value=capture?2200:1350;filter.Q.value=.7;
+    attack.gain.setValueAtTime(capture?.14:.11,now);
+    attack.gain.exponentialRampToValueAtTime(.0001,now+.022);
+    knock.connect(filter).connect(attack).connect(ctx.destination);
+    knock.start(now);
+  }catch{}
+}
 function posStatus(board) {
   return current().score?.end || (board.turn() === 'w' ? 'White' : 'Black') + ' to move';
 }
