@@ -366,11 +366,27 @@ function drawUserAnnotations(){
   }
 }
 const boardRoot=$('board');
+let annotationPointer=null;
 boardRoot.addEventListener('contextmenu',e=>e.preventDefault());
-boardRoot.addEventListener('pointerdown',e=>{if(e.button!==2)return;const cell=e.target.closest('[data-square]');if(!cell)return;e.preventDefault();annotationStart=cell.dataset.square;});
-boardRoot.addEventListener('pointerup',e=>{if(annotationStart==null||e.button!==2)return;const from=annotationStart;annotationStart=null;const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('[data-square]');if(!cell)return;const to=cell.dataset.square;
-  if(from===to){markedSquares.has(from)?markedSquares.delete(from):markedSquares.add(from);}else{const key=from+':'+to;userArrows.has(key)?userArrows.delete(key):userArrows.add(key);}drawBoard();
+boardRoot.addEventListener('pointerdown',e=>{
+  if(e.button!==2)return;
+  const cell=e.target instanceof Element ? e.target.closest('[data-square]') : null;
+  if(!cell)return;
+  e.preventDefault();annotationStart=cell.dataset.square;annotationPointer=e.pointerId;
 });
+document.addEventListener('pointerup',e=>{
+  if(annotationStart==null||e.pointerId!==annotationPointer)return;
+  const from=annotationStart;annotationStart=null;annotationPointer=null;
+  const target=document.elementFromPoint(e.clientX,e.clientY);
+  const cell=target instanceof Element ? target.closest('#board [data-square]') : null;
+  if(!cell)return;
+  const to=cell.dataset.square;
+  if(from===to){markedSquares.has(from)?markedSquares.delete(from):markedSquares.add(from);}
+  else{const key=from+':'+to;userArrows.has(key)?userArrows.delete(key):userArrows.add(key);}
+  drawBoard();
+});
+document.addEventListener('pointercancel',e=>{if(e.pointerId===annotationPointer){annotationStart=null;annotationPointer=null;}});
+
 function playMoveSound(capture=false){
   try{
     const ctx=moveAudioContext ||= new (window.AudioContext||window.webkitAudioContext)();
