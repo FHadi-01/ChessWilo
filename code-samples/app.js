@@ -280,7 +280,7 @@ function drawBoard() {
     if(reviewed?.move?.to===sq&&reviewed.grade){
       const badge=document.createElement('span');
       badge.className='piece-grade-icon '+reviewed.grade.className;
-      badge.textContent=reviewed.grade.icon;
+      const glyph=document.createElement('span');glyph.className='grade-glyph';glyph.textContent=reviewed.grade.icon;badge.append(glyph);
       badge.title=`${reviewed.grade.name} move - ${scoreText(reviewed.score)}`;
       cell.append(badge);
     }
@@ -449,7 +449,7 @@ function updatePieceGradeBadge() {
   if(!square)return;
   const badge=document.createElement('span');
   badge.className='piece-grade-icon '+p.grade.className;
-  badge.textContent=p.grade.icon;
+  const glyph=document.createElement('span');glyph.className='grade-glyph';glyph.textContent=p.grade.icon;badge.append(glyph);
   badge.title=`${p.grade.name} move - ${scoreText(p.score)}`;
   square.title=`${p.grade.name} move, evaluation ${scoreText(p.score)}`;
   square.append(badge);
