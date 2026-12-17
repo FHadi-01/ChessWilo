@@ -17,6 +17,7 @@ On a supported Chess.com analysis page, the extension reads the visible move lis
 - `storage` saves the selected username, watch state, and up to 12 recent game records in Chrome local storage.
 - `alarms` schedules periodic public archive checks.
 - `https://api.chess.com/` is used for the public monthly game archive.
+- `https://lichess.org/api/` is used for public Lichess game archives; archive imports are limited to standard games in the selected UTC month, up to 300 games per search.
 - The content script is limited to the Chess.com page patterns in `manifest.json`. It reads visible moves on supported analysis pages and completed-game details when game watching is enabled.
 - Engine analysis runs locally in an extension frame. The extension does not send positions to an external analysis service or load executable code from a remote host.
 
