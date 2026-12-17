@@ -1,11 +1,31 @@
-# Reviewer internals
+# Architecture and analysis notes
 
-[Installation and controls](../README.md) · [Local web mode](GETTING_STARTED.md) · [Attributions](assets/README.md)
+This folder is the unpacked Chrome extension. It also supports manual review in a local web server. All executable application code and engine assets are included here; there is no package installation or build step.
 
-The extension root is this directory. Chrome starts background.js as a module service worker. finished.js observes supported Chess.com pages while watching is enabled. archive.js handles public monthly games. app.js reads PGN with chess.js and queues positions for engine.js. All executable dependencies are local.
+## Runtime components
 
-Stockfish receives the starting FEN and the move sequence for each position. Each search targets depth 9, 12 or 16 and has a 1.5 second time limit at 9 and 12, or 5 seconds at 16. Worker startup and stalled searches have separate timeouts. The review prioritizes the displayed position and its predecessor. Pausing terminates the worker. Changing depth clears previous nonterminal scores.
+- `background.js` manages watch settings, recent games, and periodic archive checks through the Manifest V3 service worker.
+- `finished.js` detects completed games on supported Chess.com pages and handles review badges on analysis pages.
+- `archive.js` requests games from Chess.com's public monthly archive.
+- `app.js` imports PGN, renders the board and move list, manages variations and retry prompts, and summarizes the review.
+- `engine.js` runs Stockfish in a Web Worker and normalizes UCI scores for display.
+- `vendor/` contains Stockfish, chess.js, their notices, and the GPL license text. `pieces/` contains the board piece artwork.
 
-The graph scales centipawns using tanh(cp / 400). The move labels compare tanh(cp / 600) before and after a move from the mover's perspective. A drop of at least 0.25 earns ? and a drop of at least 0.50 earns ??. The engine's first choice is exempt. This heuristic compresses changes in already won positions. It is sensitive to depth, search time and engine differences. It does not reproduce Chess.com's grading.
+## Analysis behavior
 
-The legacy benchmark.py is a planning mock and is unrelated to the browser engine.
+Stockfish searches positions at the selected depth. Quick and Standard use a shorter time limit than Deep. The reviewer prioritizes the selected position, then its predecessor, before analyzing the rest of the game. Closing the review tab stops its worker. Changing depth clears cached nonterminal scores.
+
+Scores are normalized to White's perspective. The evaluation graph maps centipawns through a bounded curve; move labels compare that curve before and after a move from the player's perspective. This keeps already decisive positions from dominating the label calculation, but makes labels sensitive to engine depth and time. They are approximate and do not match Chess.com's proprietary classifications.
+
+Performance bands are a rough summary of the engine's expected-score changes. Phase labels use material simplification as a heuristic. Chess has no universal move number or material boundary for an endgame, and a game can finish without reaching one.
+
+## Local web mode
+
+For manual PGN review without Chrome extension APIs, serve this directory from localhost:
+
+```powershell
+python -m http.server 8000 --bind 127.0.0.1 --directory code-samples
+```
+
+Then open `http://127.0.0.1:8000/`. Watching games and page badges require the Chrome extension. See [Getting started](GETTING_STARTED.md) for setup and troubleshooting.
+
