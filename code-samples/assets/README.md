@@ -1,9 +1,26 @@
-# Bundled dependencies
+# Bundled third-party assets
 
-The example PGN contains the 1858 Opera Game. Engine files are in ../vendor.
+`example-game.pgn` is the 1858 Opera Game, included as a sample for the reviewer. The bundled engine and chess rules library are in `../vendor`; piece artwork is in `../pieces`.
 
-- [Stockfish.js 18.0.0](https://www.npmjs.com/package/stockfish/v/18.0.0) by Chess.com and the Stockfish contributors, [source and build instructions](https://github.com/nmrugg/stockfish.js), [GPL v3](../vendor/GPL-3.0.txt), [authors](../vendor/AUTHORS.txt). Unmodified src/stockfish-18-lite-single.js and its matching WASM from the npm tarball. WASM SHA-256 `a8fbc05ec6920b56d7485826dcb02c5ffd2826bcbf751cf973046f237a9096f1`.
-- [chess.js 1.4.0](https://github.com/jhlywa/chess.js) by Jeff Hlywa and contributors, [BSD 2-Clause](../vendor/chess-license.txt). The ES module comes from dist/esm/chess.js in the npm package.
-- [Cburnett pieces](https://github.com/lichess-org/lila/tree/master/public/piece/cburnett) by Colin M. L. Burnett, [GPL v2 or later](https://github.com/lichess-org/lila/blob/master/COPYING.md). The SVG sources are in ../pieces. The [GPL v3](../vendor/GPL-3.0.txt) text is included.
+## Stockfish.js 18.0.0
 
-The original research notes describe an earlier design. Consult the project README for current requirements.
+The extension bundles the single-threaded Stockfish.js Lite build and its matching WebAssembly file from the `stockfish` npm package. Stockfish.js is distributed under the GNU General Public License, version 3. The license text and upstream authors list are included in `../vendor/GPL-3.0.txt` and `../vendor/AUTHORS.txt`.
+
+- Package: [stockfish 18.0.0](https://www.npmjs.com/package/stockfish/v/18.0.0)
+- Source and build instructions: [nmrugg/stockfish.js](https://github.com/nmrugg/stockfish.js)
+- Bundled WebAssembly SHA-256: `a8fbc05ec6920b56d7485826dcb02c5ffd2826bcbf751cf973046f237a9096f1`
+
+## chess.js 1.4.0
+
+The extension bundles the ES module from the `chess.js` distribution. It is distributed under the BSD 2-Clause License; the license and copyright notice are included in `../vendor/chess-license.txt`.
+
+- Source: [jhlywa/chess.js](https://github.com/jhlywa/chess.js)
+
+## Cburnett chess-piece artwork
+
+The SVG piece artwork is by Colin M. L. Burnett and is distributed under GPL version 2 or, at your option, any later version. The upstream license is available in [lichess-org/lila](https://github.com/lichess-org/lila/blob/master/COPYING.md). The project includes the GPL version 3 license text in `../vendor/GPL-3.0.txt`.
+
+## Notices
+
+These components keep their own copyrights and license terms. See also the repository-level [third-party notices](../../THIRD_PARTY_NOTICES.md). Chess Reviewer's project-level license has not yet been selected.
+
