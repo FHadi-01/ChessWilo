@@ -128,3 +128,5 @@ textarea{resize:vertical;margin-bottom:12px;min-height:120px}
 @media(max-height:540px){.play:fullscreen{justify-content:flex-start}.play:fullscreen .layout,.play:fullscreen .player,.play:fullscreen nav{width:min(calc(100dvh - 148px),calc(100dvw - 28px))}}
 .piece-arrive{animation:piece-arrive .16s ease-out}@keyframes piece-arrive{from{transform:scale(.82);opacity:.65}to{transform:scale(1);opacity:1}}
 
+
+#user-arrows{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}.square.user-marked{box-shadow:inset 0 0 0 999px #d63f4f88!important}
