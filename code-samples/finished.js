@@ -7,7 +7,7 @@
   const gameId = () => location.pathname.match(/(?:^|\/)(?:analysis\/game\/live|game\/live|play\/game|live\/game)\/(\d+)(?:\/|$)/)?.[1];
   const analysisRoute = () => /^\/analysis\/game\/live\/\d+(?:\/|$)/.test(location.pathname);
   const captureRoute = () => /^\/(?:game\/live|play\/game|live\/game)\/\d+\/?$/.test(location.pathname);
-  const moveSelector = '.node[data-ply],.move[data-ply],.node.white,.node.black';
+  const moveSelector = '.node[data-ply],.move[data-ply],.node.white-move,.node.black-move,.node.white,.node.black';
   const listSelector = 'wc-simple-move-list,wc-move-list,.move-list,.move-list-wrapper,.vertical-move-list';
   function deepQuery(selector, root = document) {
     const found = [], visited = new Set();
@@ -49,7 +49,7 @@
     if (first > 1) return;
     for (const [i,node] of nodes.entries()) {
       if (node.dataset.ply && Number(node.dataset.ply) !== first+i) return;
-      if (node.classList.contains(i%2 ? 'white' : 'black')) return;
+      if (node.classList.contains(i%2 ? 'white-move' : 'black-move')) return;
       const san = notation(node);
       if (!/^(?:O-O(?:-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?)[+#]?$/.test(san)) return;
       moves.push(san);
