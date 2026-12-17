@@ -110,3 +110,5 @@ textarea{resize:vertical;margin-bottom:12px;min-height:120px}
 @media(max-width:680px){#lookup{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}#lookup #search{grid-column:1/-1;width:100%}#lookup:has(#platform-label[hidden]){grid-template-columns:minmax(0,1fr) auto}#lookup:has(#platform-label[hidden]) #search{grid-column:auto;width:auto}}
 @media(max-width:540px){header,footer,main{padding-inline:4vw}.panel{padding:13px}#candidates{gap:5px}.candidate{padding:7px}#summary{grid-template-columns:1fr}dialog{padding:18px}#lookup{grid-template-columns:1fr;gap:10px}#lookup #search{grid-column:auto;width:100%}#lookup:has(#platform-label[hidden]){grid-template-columns:1fr}#lookup:has(#platform-label[hidden]) #search{grid-column:auto;width:100%}#moves{grid-template-columns:1fr 1fr}}
 
+
+.board-only main{grid-template-columns:1fr;max-width:900px}.board-only .panel{display:none}.play:fullscreen{background:#302e2b;display:grid;place-content:center;padding:3vh}.play:fullscreen .board-wrap{width:min(90vh,90vw)}.piece-arrive{animation:piece-arrive .16s ease-out}@keyframes piece-arrive{from{transform:scale(.82);opacity:.65}to{transform:scale(1);opacity:1}}
