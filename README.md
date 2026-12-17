@@ -1,34 +1,62 @@
 # Chess Reviewer
 
-Review finished standard chess games with Stockfish 18 Lite in Chrome. The extension includes the engine, rules, board pieces and a sample game. No separate download, account login, API key or local server is needed for the extension.
+Chess Reviewer is a Chrome extension for reviewing completed standard chess games. It runs Stockfish 18 Lite locally, so game analysis does not need a chess-analysis account or a remote engine service.
 
-## Set up in Chrome
+## Features
 
-1. Download the repository with **Code → Download ZIP** and extract it. Keep the extracted folder in a permanent location.
-2. Open `chrome://extensions` in desktop Chrome 120 or later. Turn on **Developer mode**, choose **Load unpacked**, then select **code-samples** inside the extracted repository. This folder contains `manifest.json`.
-3. Pin **Chess Reviewer** from Chrome's extensions menu. Open it to see the Opera Game analyzed automatically.
-4. Choose **Watch games**, enter your public Chess.com username, and choose **Start watching**. Refresh any Chess.com play tabs that were already open when you installed the extension.
+- Review a finished game from the Chess.com public archive, or import a PGN file or paste PGN text.
+- See evaluations, the top three engine moves, move-quality labels, and opening names on the review board.
+- Explore alternate lines, retry mistakes, and step through the game with the keyboard or move list.
+- Optionally watch a Chess.com username for completed games. When a game is detected, the extension can open a review in an inactive tab.
+- Show completed-game move badges on supported Chess.com analysis boards.
+- Use the bundled Opera Game to try the reviewer without connecting an account.
 
-When updating an existing installation, replace the files in the same folder, click Reload in Chrome's extensions manager, then refresh open game pages.
+Ratings and move labels are estimates from the bundled engine and the selected analysis depth. They are not official ratings and do not reproduce Chess.com's analysis system.
 
-## Background reviews
+## Install in Chrome
 
-While watching, the extension looks for a visible result dialog on supported Chess.com play pages. After the result appears it tries to read both player names and the recorded moves. The extension validates the moves before opening a review in an inactive tab. The **NEW** badge opens the latest pending review. Leave its tab open while it analyzes. Chrome can suspend inactive tabs.
+1. Download or clone this repository and extract it if needed.
+2. In desktop Chrome, open `chrome://extensions` and enable **Developer mode**.
+3. Select **Load unpacked** and choose the `code-samples` folder. It is the folder that contains `manifest.json`.
+4. Open **Chess Reviewer** from Chrome's extensions menu. The sample game loads automatically.
 
-If the page layout, language or move list prevents detection, Chrome also checks the public monthly archive about once per minute. The archive may be cached for hours. If multiple games arrive together, only the newest opens automatically. Use **Import game** to choose another. The **!** badge indicates a lookup error. The extension retries after five minutes.
+The extension does not require npm, a build step, or a local server. Keep the extracted folder in place while using the unpacked extension. After changing files, click **Reload** on `chrome://extensions` and refresh any open reviewer or Chess.com tabs.
 
-Select **Watching → Stop watching and clear recent games** to disable detection, cancel archive checks and remove the saved username and recent games. Existing review tabs remain open.
+## Review a game
 
-## Manual import and review
+- Select **Import game** to search by Chess.com username and UTC month, filter recent games, open a PGN file, or paste a single PGN.
+- Click a move to jump to it. Use the replay buttons, arrow keys, Home/End, or `F` to flip the board.
+- Click an engine choice to play it on the board. Select a piece and destination square, or drag a piece, to explore a line. Select **Return** to resume the recorded game.
+- Scores are shown from White's perspective: positive favors White, negative favors Black. `M` indicates a forced mate. Engine depth is a target; actual depth can vary with device speed.
 
-- Under **Import game**, search by username and UTC month. Filter the results by opponent, game ID or URL. Choose the month the game ended. A game ID alone cannot identify its monthly archive.
-- If a game is missing, export its PGN from Chess.com, then open the file or paste the text. Use one standard game per import, up to 800 half-moves and 500 KB.
-- Click a move or the chart to jump. Use the arrow keys to step, Home and End to jump, and F to flip. Drag a piece or click two squares to try a line. **Return** goes back to the recorded game.
-- Scores are shown in pawns from White's perspective. Positive scores favor White. M indicates a forced mate. The suggested move is for the side to play. The selected depth is a target with a time limit per position. The displayed depth is the actual depth reached.
-- **Next mistake** jumps to a large change in evaluation. The labels are local estimates. See [analysis details](code-samples/README.md).
+For detailed controls and troubleshooting, see [Getting started](code-samples/GETTING_STARTED.md). For implementation details, see [Architecture and analysis notes](code-samples/README.md).
 
-## Privacy and dependencies
+## Permissions and privacy
 
-Analysis runs in a local Web Worker. The extension displays suggestions only in the reviewer. It does not inject advice into Chess.com. The public archive receives the requested username and month. Chrome stores watch settings and up to 12 recent game records locally. Manually pasted games are processed in the review tab. No tracking or cloud analysis service is included.
+The extension requests `storage` and `alarms`, and access to `api.chess.com` for public game archives. Its content script runs only on the Chess.com page patterns listed in [`manifest.json`](code-samples/manifest.json) to detect completed games and display review badges.
 
-[Setup and troubleshooting](code-samples/GETTING_STARTED.md) · [Dependencies and licenses](code-samples/assets/README.md) · [Implementation notes](code-samples/INTEGRATION_CHECKLIST.md)
+Stockfish analysis runs locally in a Web Worker. The extension stores the watch preference and up to 12 recent game records in Chrome local storage. Archive searches send the requested username and month to Chess.com's public API. Manually imported PGNs are processed in the browser. The extension has no analytics service and does not load remote scripts.
+
+Chess Reviewer is designed for post-game study. It does not play moves for you or provide move suggestions during a live game.
+
+## Project status and licensing
+
+The project is being prepared for release; the repository is not being made public as part of this update. The project license for Chess Reviewer's original code has not yet been selected. Bundled dependencies keep their own licenses; see [third-party notices](THIRD_PARTY_NOTICES.md). Add and review a project license before public distribution.
+
+## Repository layout
+
+```text
+code-samples/       Loadable Chrome extension and optional local web app
+THIRD_PARTY_NOTICES.md  Attributions and bundled dependency licenses
+CONTRIBUTING.md     Contribution and change guidance
+CHANGELOG.md        Project changes
+```
+
+## Known limitations
+
+- Automatic result detection depends on Chess.com page markup and language. The public archive can update late; use PGN import when a game is missing.
+- Archive search covers public standard games. Private, variant, and some computer games may need manual PGN import.
+- Opening names come from a small built-in opening list, not a complete opening database.
+- Phase labels and estimated performance are heuristic. Some games end in the middlegame without reaching a simplified endgame.
+- The extension has been developed for Chrome. Other Chromium browsers may work, but are not a release target yet.
+
