@@ -15,12 +15,12 @@
 <div class="header-actions"><button id="watch" hidden>Watch games</button><button id="settings">Settings</button><button id="import" class="primary">+ Import game</button></div></header>
 <main>
 <section class="play">
-  <div class="player"><i id="top-dot"></i><strong id="top"></strong><span id="result"></span></div>
+  <div class="player"><i id="top-dot"></i><a id="top" target="_blank" rel="noopener noreferrer"><img id="top-photo" alt=""></a><span id="result"></span></div>
   <div class="layout">
     <div class="meter" aria-hidden="true"><div id="balance"></div></div>
     <div class="board-wrap"><svg id="arrows" aria-hidden="true"></svg><div id="board" aria-label="Review board"></div></div>
   </div>
-  <div class="player"><i id="bottom-dot"></i><strong id="bottom"></strong><span id="turn"></span></div>
+  <div class="player"><i id="bottom-dot"></i><a id="bottom" target="_blank" rel="noopener noreferrer"><img id="bottom-photo" alt=""></a><span id="turn"></span></div>
   <nav aria-label="Replay">
     <button id="flip" title="Flip board (F)">↻ Flip</button><button id="fullscreen" title="Full screen board">⛶ Board</button><button id="autoplay" title="Play or pause game">▶ Play</button>
     <button id="start" aria-label="First position">|<</button>
@@ -59,7 +59,7 @@
   <form id="lookup">
     <label id="platform-label">Platform<select id="platform"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select></label>
     <label id="user-label">Chess.com username<input id="user" placeholder="Username" maxlength="50" required autocomplete="off"></label>
-    <label id="date-label">Month (optional, UTC)<input id="date" type="month"></label>
+    <label id="date-label">Month (optional, UTC). Leave blank for all games<input id="date" type="month"></label>
     <button class="primary" id="search">Find games</button>
   </form>
   <p id="hint"></p>
