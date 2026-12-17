@@ -16,7 +16,26 @@ async function publish(games, recent) {
   const history = [...games, ...recent.filter(g => !games.some(f => f.id === g.id))].slice(0,12);
   await db.set({recent: history, pending: games[0].id});
   await badge('NEW');
-  await chrome.tabs.create({url: home + '?game=' + games[0].id, active: false});
+}
+
+async function reviewCurrent(msg, sender) {
+  const url = new URL(sender.url || '');
+  const match = url.pathname.match(/^\/analysis\/game\/live\/(\d+)(?:\/|$)/);
+  if (url.origin !== 'https://www.chess.com' || sender.frameId !== 0 || !match || match[1] !== String(msg.id)) return;
+  const id = match[1];
+  const {recent = [], watch} = await db.get(['recent','watch']);
+  let game = recent.find(item => String(item.id) === id);
+  if (!game && watch?.user) {
+    const now = new Date();
+    const dates = [month(now), month(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth()-1, 1)))];
+    for (const date of dates) {
+      try { game = (await gamesFor(watch.user, date)).find(item => String(item.id) === id); }
+      catch (error) { if (date === dates[0]) console.warn('Chess.com archive lookup failed:', error.message); }
+      if (game) break;
+    }
+    if (game) await db.set({recent:[game,...recent.filter(item=>String(item.id)!==id)].slice(0,12)});
+  }
+  return game ? {ok:true} : {ok:false};
 }
 
 // Validate the sender, players and all moves before accepting a page result.
@@ -87,6 +106,10 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     serialize(() => finished(msg, sender)).then(() => respond({ok:true}), () => respond({ok:false}));
     return true;
   }
+  if (msg.type === 'review_current') {
+    serialize(() => reviewCurrent(msg, sender)).then(reply => respond(reply || {ok:false}), () => respond({ok:false}));
+    return true;
+  }
   if (!sender.url?.startsWith(home)) return;
   serialize(async () => {
     if (msg.type === 'watch') {
@@ -98,7 +121,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     } else if (msg.type === 'grades') {
       const id=String(msg.id||'');
       if(!/^\d{3,}$/.test(id)||!Array.isArray(msg.moves)||!msg.moves.length||msg.moves.length>800)throw Error('Invalid review move grades.');
-      const valid=msg.moves.every(m=>m&&Number.isInteger(m.ply)&&m.ply>=1&&m.ply<=800&&/^[a-h][1-8]$/.test(m.to)&&typeof m.name==='string'&&m.name.length<24&&typeof m.icon==='string'&&m.icon.length<8)&&new Set(msg.moves.map(m=>m.ply)).size===msg.moves.length;
+      const valid=msg.moves.every(m=>m&&Number.isInteger(m.ply)&&m.ply>=1&&m.ply<=800&&/^[a-h][1-8]$/.test(m.to)&&typeof m.name==='string'&&m.name.length<24&&typeof m.icon==='string'&&m.icon.length<8&&(!m.candidates||(Array.isArray(m.candidates)&&m.candidates.length<=3&&m.candidates.every(move=>typeof move==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(move)))))&&new Set(msg.moves.map(m=>m.ply)).size===msg.moves.length;
       if(!valid)throw Error('Invalid review move grades.');
       const {reviewGrades={}}=await db.get('reviewGrades');
       const merged=new Map((reviewGrades[id]||[]).map(move=>[move.ply,move]));
