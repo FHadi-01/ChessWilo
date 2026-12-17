@@ -107,7 +107,7 @@ async function schedule() {
     await chrome.alarms.create(alarm, {periodInMinutes: 1});
   }
   if (!watch) await chrome.alarms.clear(alarm);
-  await chrome.action.setBadgeBackgroundColor({color:'#94e4ba'});
+  await chrome.action.setBadgeBackgroundColor({color:'#81b64c'});
   await badge(pending ? 'NEW' : watch?.error ? '!' : '');
 }
 chrome.runtime.onInstalled.addListener(() => serialize(schedule));
