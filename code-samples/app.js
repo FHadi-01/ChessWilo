@@ -50,8 +50,8 @@ const openings = [
   ['e4 e5 Nf3 Nc6 Bc4 Nf6','Two Knights Defense',''],
   ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O','Ruy Lopez','Morphy Defense, Closed Variation']
 ];
-function openingName() {
-  const sans = positions.slice(1).map(p=>p.move.san);
+function openingName(path) {
+  const sans = path.slice(1).map(p=>p.move?.san).filter(Boolean);
   const found = openings.filter(([line])=>{
     const prefix = line.split(' ');
     return prefix.length <= sans.length && prefix.every((m,i)=>m===sans[i]);
@@ -77,7 +77,7 @@ function load(pgn, source, black = false) {
   }
   game = chess.getHeaders();
   $('opening').hidden = false;
-  $('opening').textContent = openingName();
+  $('opening').textContent = openingName(path);
   positions = path;
   cursor = 0;
   flipped = black;
