@@ -6,7 +6,7 @@ This folder is the unpacked Chrome extension. It also supports manual review in 
 
 - `background.js` manages watch settings, recent games, and periodic archive checks through the Manifest V3 service worker.
 - `finished.js` detects completed games on supported Chess.com pages and handles review badges on analysis pages.
-- `archive.js` requests games from Chess.com's public monthly archive.
+- `archive.js` requests games from Chess.com or Lichess public monthly archives.
 - `app.js` imports PGN, renders the board and move list, manages variations and retry prompts, and summarizes the review.
 - `engine.js` runs Stockfish in a Web Worker and normalizes UCI scores for display.
 - `vendor/` contains Stockfish, chess.js, their notices, and the GPL license text. `pieces/` contains the board piece artwork.
