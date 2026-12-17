@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Chess Reviewer",
   "description": "Review finished Chess.com and Lichess games with local Stockfish analysis.",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "minimum_chrome_version": "120",
   "action": {
     "default_title": "Open Chess Reviewer"
