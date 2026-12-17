@@ -1,26 +1,29 @@
-# Build outputs
-*.min.js
-*.min.css
-
-# Node modules (if using npm later)
-node_modules/
-
-# IDE settings
+# Editor and operating system files
+.DS_Store
+Thumbs.db
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# OS files
-.DS_Store
-Thumbs.db
-
-# Local configuration
-.env.local
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
 config.local.*
 
-# WASM binary (optional - you can keep this in git if desired, or exclude it)
-assets/stockfish-17.wasm
+# Logs and temporary output
+logs/
+*.log
+*.tmp
+*.temp
 
-# Log files
-logs/*.log
+# Python cache from optional documentation tools
+__pycache__/
+*.py[cod]
+
+# Node tooling, if introduced for development
+node_modules/
+dist/
+coverage/
+
