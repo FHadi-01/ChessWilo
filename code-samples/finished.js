@@ -134,19 +134,19 @@
       const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1, ux=dx/len,uy=dy/len;
       const color=colorsForMove[i], endX=x2-ux*side*.23,endY=y2-uy*side*.23,head=side*.3,wide=side*.2;
       const line=document.createElementNS(svg.namespaceURI,'path');
-      line.setAttribute('d',`M ${x1} ${y1} L ${endX} ${endY}`);line.setAttribute('stroke',color);line.setAttribute('stroke-width',String(Math.max(7,side*.15)));line.setAttribute('stroke-linecap','round');line.setAttribute('opacity','.46');svg.append(line);
+      line.setAttribute('d',`M ${x1} ${y1} L ${endX} ${endY}`);line.setAttribute('stroke',color);line.setAttribute('stroke-width',String(Math.max(7,side*.15)));line.setAttribute('stroke-linecap','round');line.setAttribute('opacity','.36');svg.append(line);
       const tip=document.createElementNS(svg.namespaceURI,'path');
-      tip.setAttribute('d',`M ${x2} ${y2} L ${x2-ux*head-uy*wide} ${y2-uy*head+ux*wide} L ${x2-ux*head+uy*wide} ${y2-uy*head-ux*wide} Z`);tip.setAttribute('fill',color);tip.setAttribute('opacity','.52');svg.append(tip);
-      const marker=document.createElementNS(svg.namespaceURI,'circle');marker.setAttribute('cx',x2);marker.setAttribute('cy',y2);marker.setAttribute('r',String(Math.max(9,side*.14)));marker.setAttribute('fill',color);marker.setAttribute('fill-opacity','.7');svg.append(marker);
+      tip.setAttribute('d',`M ${x2} ${y2} L ${x2-ux*head-uy*wide} ${y2-uy*head+ux*wide} L ${x2-ux*head+uy*wide} ${y2-uy*head-ux*wide} Z`);tip.setAttribute('fill',color);tip.setAttribute('opacity','.42');svg.append(tip);
+      const marker=document.createElementNS(svg.namespaceURI,'circle');marker.setAttribute('cx',x2);marker.setAttribute('cy',y2);marker.setAttribute('r',String(Math.max(9,side*.14)));marker.setAttribute('fill',color);marker.setAttribute('fill-opacity','.58');svg.append(marker);
       const number=document.createElementNS(svg.namespaceURI,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+side*.055);number.setAttribute('text-anchor','middle');number.setAttribute('font-size',String(Math.max(10,side*.16)));number.setAttribute('font-weight','800');number.setAttribute('fill','#10201a');number.textContent=String(i+1);svg.append(number);
     }
     document.documentElement.append(svg);
   }
-  async function startEmbeddedReview(id) {
+  async function startEmbeddedReview(id, moves) {
     if (!analysisRoute() || !id || frameGame === id || requestGame === id || Date.now() < retryReviewAt) return;
     requestGame = id;
     try {
-      const reply = await chrome.runtime.sendMessage({type:'review_current',id});
+      const reply = await chrome.runtime.sendMessage({type:'review_current',id,moves});
       if (!reply?.ok || !analysisRoute() || gameId() !== id || frameGame === id) { retryReviewAt=Date.now()+15000; return; }
       const frame = document.createElement('iframe');
       frame.title = 'Chess Reviewer background analysis';
@@ -161,9 +161,13 @@
   async function inspect() {
     const id = gameId();
     if (!id) { removeOverlays(); return; }
-    if (analysisRoute()) startEmbeddedReview(id);
     const board = boardNode();
     if (!board) return;
+    const nodes = moveNodes();
+    if (analysisRoute()) {
+      const moves = readMoves(nodes);
+      if (moves?.length) startEmbeddedReview(id,moves);
+    }
     if (enabled && captureRoute() && sent !== id) {
       const dialog = deepQuery('[class*="game-over-modal"],[data-cy="game-over-modal"],[role="dialog"]').find(el => visible(el) &&
         /\b(you won|you lost|white won|black won|game drawn|draw by|drawn by|stalemate|1-0|0-1|1\/2-1\/2)\b/i.test(el.innerText));
@@ -183,7 +187,6 @@
         }
       }
     }
-    const nodes = moveNodes();
     if (gradesByGame[id] && nodes.length) { drawGrade(id,board,nodes); drawArrows(id,board,nodes); }
     else { document.querySelector('.chess-review-move-grade')?.remove(); document.querySelector('.chess-review-analysis-arrows')?.remove(); }
   }
