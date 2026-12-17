@@ -14,7 +14,7 @@ let game, positions, cursor, flipped = false, chosen, branch = [];
 let engine, paused, busy, partial, generation = 0;
 let autoTimer = null, lastMoveSound = null;
 let profileLookup = 0;
-const prefs = Object.assign({arrows:false, hidePanel:false, animation:true, sound:true}, JSON.parse(localStorage.getItem('reviewPrefs') || '{}'));
+const prefs = Object.assign({arrows:false, hideArrows:false, hidePanel:false, animation:true, sound:true}, JSON.parse(localStorage.getItem('reviewPrefs') || '{}'));
 function savePrefs(){localStorage.setItem('reviewPrefs',JSON.stringify(prefs));}
 let retryState = null, gradePublishSignature = '';
 let archiveID = new URLSearchParams(location.search).get('game');
@@ -333,6 +333,7 @@ function drawBoard() {
 function drawArrows() {
   const svg=$('arrows'), rect=$('board').getBoundingClientRect();
   svg.replaceChildren();
+  if(prefs.hideArrows)return;
   svg.setAttribute('viewBox','0 0 800 800');
   const scores=(prefs.arrows ? (current()?.candidates || current()?.score?.lines || []).filter(Boolean).slice(0,3) : (current()?.candidates || current()?.score?.lines || []).filter(Boolean).slice(0,1));
   const colors=['#81b64c','#f0c14b','#df5a4d'];
@@ -677,9 +678,9 @@ $('reset').onclick = () => go(cursor);
 $('flip').onclick = () => { flipped = !flipped; drawBoard(); };
 $('fullscreen').onclick=()=>{const el=document.querySelector('.play'); if(!document.fullscreenElement)el.requestFullscreen?.(); else document.exitFullscreen?.();};
 $('autoplay').onclick=()=>{if(autoTimer){clearInterval(autoTimer);autoTimer=null;$('autoplay').textContent='▶ Play';}else{$('autoplay').textContent='⏸ Pause';autoTimer=setInterval(()=>{if(cursor>=positions.length-1){clearInterval(autoTimer);autoTimer=null;$('autoplay').textContent='▶ Play';}else go(cursor+1);},900);}};
-$('settings').onclick=()=>{$('arrows-setting').checked=prefs.arrows;$('hide-panel-setting').checked=prefs.hidePanel;$('animation-setting').checked=prefs.animation;$('sound-setting').checked=prefs.sound;$('settings-dialog').showModal();};
+$('settings').onclick=()=>{$('arrows-setting').checked=prefs.arrows;$('hide-arrows-setting').checked=prefs.hideArrows;$('arrows-setting').disabled=prefs.hideArrows;$('hide-panel-setting').checked=prefs.hidePanel;$('animation-setting').checked=prefs.animation;$('sound-setting').checked=prefs.sound;$('settings-dialog').showModal();};
 $('settings-close').onclick=()=>$('settings-dialog').close();
-for(const [id,key] of [['arrows-setting','arrows'],['hide-panel-setting','hidePanel'],['animation-setting','animation'],['sound-setting','sound']])$(id).onchange=()=>{prefs[key]=$(id).checked;savePrefs();drawBoard();};
+for(const [id,key] of [['arrows-setting','arrows'],['hide-arrows-setting','hideArrows'],['hide-panel-setting','hidePanel'],['animation-setting','animation'],['sound-setting','sound']])$(id).onchange=()=>{prefs[key]=$(id).checked;$('arrows-setting').disabled=prefs.hideArrows;savePrefs();drawBoard();};
 $('critical').onclick = () => {
   const i = positions.findIndex((p,i) => i>cursor && p.mistake);
   go(i<0 ? positions.findIndex(p=>p.mistake) : i);
