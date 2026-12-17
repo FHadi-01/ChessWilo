@@ -27,7 +27,7 @@ Open `http://127.0.0.1:8000/`. Keep the terminal window open while using the pag
 
 ### The archive search returns no game
 
-Check the spelling of the username and the UTC month in which the game ended. The public monthly archive may omit private, variant, or computer games. Use PGN import for those games.
+Check that the selected platform, username, and UTC month are correct. Public archive results can omit private, variant, and some computer games. Use PGN import for games that do not appear.
 
 ### Engine analysis does not start
 
