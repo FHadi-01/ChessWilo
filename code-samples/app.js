@@ -22,13 +22,50 @@ function position(board, command, move) {
   return pos;
 }
 
+const openings = [
+  ['e4 e5 Nf3 Nc6 Bb5','Ruy Lopez','Morphy Defense'],
+  ['e4 e5 Nf3 Nc6 Bb5 a6','Ruy Lopez','Morphy Defense'],
+  ['e4 e5 Nf3 Nc6 Bc4','Italian Game','Giuoco Piano'],
+  ['e4 e5 Nf3 Nc6 Bc4 Bc5','Italian Game','Giuoco Piano'],
+  ['e4 e5 Nf3 Nc6 d4','Scotch Game','Classical Variation'],
+  ['e4 e5 Nc3','Vienna Game',''],
+  ['e4 e6','French Defense',''],
+  ['e4 e6 d4 d5','French Defense',''],
+  ['e4 c6','Caro-Kann Defense',''],
+  ['e4 c6 d4 d5','Caro-Kann Defense',''],
+  ['e4 c5','Sicilian Defense',''],
+  ['e4 c5 Nf3 d6','Sicilian Defense','Classical Variation'],
+  ['e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 d6','Sicilian Defense','Classical Variation'],
+  ['d4 d5 c4','Queen's Gambit',''],
+  ['d4 d5 c4 e6','Queen's Gambit Declined',''],
+  ['d4 d5 c4 dxc4','Queen's Gambit Accepted',''],
+  ['d4 Nf6 c4 g6','King's Indian Defense',''],
+  ['d4 Nf6 c4 e6','Indian Defense',''],
+  ['d4 Nf6 c4 c5','Benoni Defense',''],
+  ['e4 e5 f4','King's Gambit',''],
+  ['e4 e5 Nf3 Nf6','Petrov Defense',''],
+  ['e4 e5 Nf3 d6','Philidor Defense',''],
+  ['Nf3 d5 g3','R�ti Opening',''],
+  ['c4','English Opening',''],
+  ['e4 e5 Nf3 Nc6 Bc4 Nf6','Two Knights Defense',''],
+  ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O','Ruy Lopez','Morphy Defense, Closed Variation']
+];
+function openingName() {
+  const sans = positions.slice(1).map(p=>p.move.san);
+  const found = openings.filter(([line])=>{
+    const prefix = line.split(' ');
+    return prefix.length <= sans.length && prefix.every((m,i)=>m===sans[i]);
+  }).sort((a,b)=>b[0].split(' ').length-a[0].split(' ').length)[0];
+  return found ? found[1]+(found[2]?' � '+found[2]:'') : 'Opening � not identified';
+}
+
 function load(pgn, source, black = false) {
   if (!pgn?.trim() || pgn.length > 500000) throw Error('Choose one PGN under 500,000 characters.');
   const chess = new Chess();
   if ((pgn.match(/^\[Event\s/gm) || []).length > 1) throw Error('Paste just one game at a time.');
   chess.loadPgn(pgn.trim().replace(/^\uFEFF/, ''));
   const moves = chess.history({verbose:true});
-  if (!moves.length || moves.length > 800) throw Error('Choose a game with 1–800 half-moves.');
+  if (!moves.length || moves.length > 800) throw Error('Choose a game with 1-800 half-moves.');
   const replay = new Chess(moves[0].before);
   const start = 'position fen ' + replay.fen();
   const path = [position(replay, start)];
@@ -39,6 +76,8 @@ function load(pgn, source, black = false) {
     path.push(position(replay, command, move));
   }
   game = chess.getHeaders();
+  $('opening').hidden = false;
+  $('opening').textContent = openingName();
   positions = path;
   cursor = 0;
   flipped = black;
@@ -47,7 +86,7 @@ function load(pgn, source, black = false) {
   $('source').textContent = source;
   $('result').textContent = game.Result === '*' ? 'Study' : game.Result;
   $('title').textContent = 'Game review';
-  document.title = (game.White || 'White') + ' vs ' + (game.Black || 'Black') + ' · Chess Reviewer';
+  document.title = (game.White || 'White') + ' vs ' + (game.Black || 'Black') + ' � Chess Reviewer';
   $('moves').replaceChildren();
   $('plot').replaceChildren();
   for (const [i,p] of positions.entries()) {
@@ -56,7 +95,7 @@ function load(pgn, source, black = false) {
     p.bar = bar;
     $('plot').append(bar);
     if (!i) continue;
-    p.label = p.move.before.split(' ')[5] + (p.move.color === 'w' ? '. ' : '… ') + p.move.san;
+    p.label = p.move.before.split(' ')[5] + (p.move.color === 'w' ? '. ' : '. ') + p.move.san;
     p.btn = button(p.label, () => go(i));
     if (i === 1 && p.move.color === 'b') p.btn.style.gridColumn = '2';
     p.mark = document.createElement('span');
@@ -150,12 +189,29 @@ function drawBoard() {
     frag.append(cell);
   }
   $('board').replaceChildren(frag);
+  drawArrows();
   $('turn').textContent = posStatus(board);
   $('top').textContent = flipped ? game.White : game.Black;
   $('bottom').textContent = flipped ? game.Black : game.White;
   $('top-dot').style.background = flipped ? 'white' : 'black';
   $('bottom-dot').style.background = flipped ? 'black' : 'white';
   $('balance').parentNode.style.flexDirection = flipped ? 'column' : 'column-reverse';
+}
+function drawArrows() {
+  const svg=$('arrows'), rect=$('board').getBoundingClientRect();
+  svg.replaceChildren();
+  svg.setAttribute('viewBox','0 0 800 800');
+  const scores=current()?.candidates || (current()?.score?.lines || []);
+  const colors=['#24b35c','#55a8f5','#c399ff'];
+  scores.slice(0,3).forEach((line,i)=>{
+    const uci=line.best||line.pv?.[0]; if(!uci||uci.length<4)return;
+    const sq=(name)=>{const file='abcdefgh'.indexOf(name[0]),rank=Number(name[1])-1;const x=flipped?7-file:file,y=flipped?rank:7-rank;return [x*100+50,y*100+50]};
+    const [x1,y1]=sq(uci.slice(0,2)),[x2,y2]=sq(uci.slice(2,4));
+    const marker='arrow-head-'+i, defs=document.createElementNS('http://www.w3.org/2000/svg','defs'),m=document.createElementNS(defs.namespaceURI,'marker');
+    m.id=marker;m.setAttribute('markerWidth','8');m.setAttribute('markerHeight','8');m.setAttribute('refX','6');m.setAttribute('refY','3');m.setAttribute('orient','auto');
+    const tip=document.createElementNS(defs.namespaceURI,'path');tip.setAttribute('d','M0,0 L0,6 L6,3 z');tip.setAttribute('fill',colors[i]);m.append(tip);defs.append(m);svg.append(defs);
+    const path=document.createElementNS(defs.namespaceURI,'path');path.setAttribute('d',`M ${x1} ${y1} L ${x2} ${y2}`);path.setAttribute('stroke',colors[i]);path.setAttribute('stroke-width',i?'15':'20');path.setAttribute('stroke-linecap','round');path.setAttribute('marker-end',`url(#${marker})`);path.setAttribute('opacity',i?'.72':'.9');svg.append(path);
+  });
 }
 function posStatus(board) {
   return current().score?.end || (board.turn() === 'w' ? 'White' : 'Black') + ' to move';
@@ -166,7 +222,7 @@ function draw() {
   $('prev').disabled = !branch.length && !cursor;
   $('next').disabled = cursor === positions.length-1;
   $('title').textContent = branch.length ? 'Explore line' : 'Game review';
-  $('counter').textContent = (branch.length ? 'Variation +' + branch.length + ' · ' : '') + cursor + ' / ' + (positions.length-1);
+  $('counter').textContent = (branch.length ? 'Variation +' + branch.length + ' � ' : '') + cursor + ' / ' + (positions.length-1);
   const el = positions[cursor].btn;
   const list = $('moves');
   if (el) {
@@ -178,9 +234,9 @@ function draw() {
 }
 
 function scoreText(s) {
-  if (!s) return '…';
-  if (s.mate === 0) return s.cp > 0 ? '1–0' : '0–1';
-  if (s.mate != null) return (s.mate > 0 ? '+' : '−') + 'M' + Math.abs(s.mate);
+  if (!s) return '.';
+  if (s.mate === 0) return s.cp > 0 ? '1-0' : '0-1';
+  if (s.mate != null) return (s.mate > 0 ? '+' : '-') + 'M' + Math.abs(s.mate);
   return (s.cp > 0 ? '+' : '') + (s.cp/100).toFixed(2);
 }
 function paintChart() {
@@ -200,15 +256,61 @@ function paintChart() {
     const loss = prev && s && prev.best !== p.move.lan
       ? (Math.tanh(prev.cp/600) - Math.tanh(s.cp/600)) * (p.move.color === 'w' ? 1 : -1) : 0;
     p.mistake = loss >= .25;
+    p.loss = loss;
     if (p.mistake) mistakes++;
-    p.mark.className = loss >= .5 ? 'bad' : p.mistake ? 'miss' : '';
-    p.mark.textContent = (loss >= .5 ? '?? ' : p.mistake ? '? ' : '') + scoreText(s);
+    const label=quality(loss);
+    p.mark.className = label.className;
+    p.mark.textContent = label.icon+' '+scoreText(s);
     if (p.mistake) style.background = loss >= .5 ? 'var(--red)' : 'var(--gold)';
   }
   $('critical').disabled = !mistakes;
-  $('critical').textContent = mistakes ? 'Next mistake ('+ mistakes +') ↗' : 'Next mistake ↗';
+  $('critical').textContent = mistakes ? 'Next mistake ('+ mistakes +') ?' : 'Next mistake ?';
   $('progress').max = positions.length;
   $('progress').value = positions.filter(p => p.score).length;
+}
+function quality(loss) {
+  if(loss>=.7)return {icon:'??',name:'Blunder',className:'bad'};
+  if(loss>=.4)return {icon:'?',name:'Mistake',className:'miss'};
+  if(loss>=.22)return {icon:'?!',name:'Inaccuracy',className:'miss'};
+  if(loss<.025)return {icon:'?',name:'Best',className:'good'};
+  if(loss<.07)return {icon:'�',name:'Excellent',className:'good'};
+  if(loss<.14)return {icon:'?',name:'Good',className:'good'};
+  return {icon:'�',name:'Played',className:''};
+}
+function explanation(p, prev) {
+  if(!prev?.score||!p?.score)return '';
+  const loss=Math.max(0,p.loss||0), pawnLoss=Math.abs(prev.score.cp-p.score.cp)/100;
+  const label=quality(loss);
+  const best=prev.score.best&&san(prev.fen,[prev.score.best]);
+  if(!loss)return 'Strong move. It keeps the position close to Stockfish's best line.';
+  if(p.score.mate!==null&&p.score.mate!==undefined&&p.score.mate<0)
+    return 'This allows a forced checkmate. '+(best?'Play '+best+' to avoid it.':'');
+  if(prev.score.mate!==null&&prev.score.mate!==undefined&&prev.score.mate>0)
+    return 'This lets a forced checkmate slip away. '+(best?'Stockfish found mate with '+best+'.':'');
+  const before=new Chess(prev.fen),after=new Chess(p.fen);
+  const values={p:1,n:3,b:3,r:5,q:9,k:0};
+  let swing=0;
+  for(const from of 'abcdefgh'.split('').flatMap(f=>'12345678'.split('').map(r=>f+r))) {
+    const a=before.get(from),b=after.get(from);
+    if(a?.color==='w')swing-=values[a.type];
+    if(a?.color==='b')swing+=values[a.type];
+    if(b?.color==='w')swing+=values[b.type];
+    if(b?.color==='b')swing-=values[b.type];
+  }
+  const lost=Math.max(0,p.move.color==='w'?-swing:swing);
+  let why;
+  if(lost>=3)why='It leaves material en prise, costing about '+lost+' points of material.';
+  else if(after.isCheckmate())why='It allows immediate checkmate.';
+  else if(pawnLoss>=2)why='The evaluation swings by about '+pawnLoss.toFixed(1)+' pawns, so the position becomes much harder to hold.';
+  else why='It gives up about '+pawnLoss.toFixed(1)+' pawns of engine evaluation.';
+  return label.name+'. '+why+(best?' Stockfish prefers '+best+'.':'');
+}
+function centerTip(fen) {
+  const b=new Chess(fen);
+  const developed=['b1','g1','c1','f1','b8','g8','c8','f8'].filter(sq=>b.get(sq)).length;
+  const center=['d4','e4','d5','e5'].filter(sq=>{const p=b.get(sq);return p&&(p.type==='p'||p.type==='n')}).length;
+  if(developed>=4&&center<2)return 'Opening tip � Develop your knights and bishops toward the centre. Central control gives your pieces more useful squares.';
+  return '';
 }
 function san(fen, moves) {
   const board = new Chess(fen);
@@ -227,16 +329,34 @@ function showAnalysis() {
   const s = pos.score || (busy === pos ? partial : null);
   $('score').textContent = scoreText(s);
   $('balance').style.height = (50+49*Math.tanh((s?.cp || 0)/400))+'%';
-  $('status').textContent = failure || (paused ? 'Paused' : busy ? 'Analyzing…' :
-    positions.every(p => p.score) && pos.score ? 'Complete' : 'Preparing…') + (s?.depth ? ' · Depth '+s.depth : '');
+  $('status').textContent = failure || (paused ? 'Paused' : busy ? 'Analyzing.' :
+    positions.every(p => p.score) && pos.score ? 'Complete' : 'Preparing.') + (s?.depth ? ' � Depth '+s.depth : '');
   $('pause').textContent = failure ? 'Retry' : paused ? 'Resume' : 'Pause';
   $('pause').disabled = !paused && !busy && positions.every(p=>p.score) && !!pos.score;
   $('suggestion').textContent = s?.end || (s?.best ? 'Best move   ' + san(pos.fen,[s.best]) : 'Waiting for evaluation');
   $('line').textContent = s?.pv ? san(pos.fen,s.pv) : '';
-  const prev = positions[cursor-1];
+  const lines=s?.lines?.length?s.lines:[s].filter(x=>x?.best);
+  pos.candidates=lines;
+  const cards=lines.slice(0,3).map((item,i)=>{
+    const el=document.createElement('div');el.className='candidate';
+    const tag=document.createElement('b');tag.textContent=['Best','2nd','3rd'][i];
+    const move=document.createElement('strong');move.textContent=san(pos.fen,[item.best||item.pv?.[0]])||'-';
+    const score=document.createElement('span');score.textContent=scoreText(item);
+    el.append(tag,move,score);return el;
+  });
+  $('candidates').replaceChildren(...cards);
+  drawArrows();
+  const prev=positions[cursor-1];
+  const currentMove=positions[cursor];
+  const issue=currentMove?.loss>=.22?explanation(currentMove,prev):'';
+  const tip=centerTip(pos.fen);
+  $('coach').hidden=!(issue||tip);
+  $('coach').replaceChildren();
+  if(issue){const title=document.createElement('b');title.textContent=quality(currentMove.loss).icon+' '+quality(currentMove.loss).name;const detail=document.createElement('p');detail.textContent=issue;$('coach').append(title,detail);}
+  if(tip){const detail=document.createElement('p');detail.textContent=tip;$('coach').append(detail);}
   $('tip').textContent = branch.length ? 'Exploring a variation. Use Return to resume the game.' :
-    pos.mistake && prev?.score?.best ? 'Instead of ' + pos.move.san + ', Stockfish preferred ' + san(prev.fen,[prev.score.best]) + '.' :
-    'Use ← and → to replay. Select two squares to explore a line.';
+    pos.mistake && prev?.score?.best ? explanation(pos,prev) :
+    'Use  and  to replay. Select two squares to explore a line.';
 }
 async function restart(clear = false) {
   const id = ++generation;
@@ -353,7 +473,7 @@ function showGames(games, user) {
     rows.replaceChildren(...matches.slice(0,100).map(g => {
       const when = new Date(g.end*1000).toLocaleString();
       const pair = g.white+' vs '+g.black;
-      return button(pair+' · '+when, () => imported(g.pgn,'Chess.com · '+g.id, g.black.toLowerCase() === user));
+      return button(pair+' � '+when, () => imported(g.pgn,'Chess.com � '+g.id, g.black.toLowerCase() === user));
     }));
     if (!matches.length) rows.textContent = 'No match in this archive.';
     if (matches.length > 100) rows.append('Showing the newest 100 matches. Filter to narrow the list.');
@@ -381,7 +501,7 @@ $('lookup').onsubmit = async e => {
         } else $('dialog').close();
       }
     } else {
-      $('list').textContent = 'Fetching finished games…';
+      $('list').textContent = 'Fetching finished games.';
       const games = await gamesFor(user,$('date').value);
       if (id === lookupId) showGames(games,user);
     }
@@ -405,7 +525,7 @@ async function sync() {
   const {watch, recent} = await chrome.storage.local.get(['watch','recent']);
   if (!$('user').value || $('user').value === activeUser) $('user').value = watch?.user || '';
   activeUser = watch?.user;
-  $('watch').textContent = watch ? '● Watching ' + watch.user : 'Watch games';
+  $('watch').textContent = watch ? '? Watching ' + watch.user : 'Watch games';
   $('sync').textContent = watch ? watch.error ? watch.error+' Retrying in 5 min.' :
     'Checked ' + new Date(watch.checked).toLocaleTimeString() : '';
   if (!$('dialog').open || watching) {
@@ -432,7 +552,7 @@ async function boot() {
     chrome.storage.onChanged.addListener(() => sync());
     const game = await sync();
     if (game) {
-      load(game.pgn,'Chess.com · '+game.id,game.black.toLowerCase() === activeUser);
+      load(game.pgn,'Chess.com � '+game.id,game.black.toLowerCase() === activeUser);
       document.addEventListener('visibilitychange',acknowledge);
       acknowledge();
       return;
@@ -440,7 +560,8 @@ async function boot() {
   }
   const sample = await fetch('./assets/example-game.pgn');
   if (!sample.ok) throw Error('Could not open the sample game.');
-  load(await sample.text(),'Sample · Opera Game, Paris 1858');
+  load(await sample.text(),'Sample � Opera Game, Paris 1858');
   if (archiveID) { openDialog(); report(Error('Game expired from recent history. Find it by player and month.')); }
 }
 boot().catch(e => { openDialog(); report(e); });
+

@@ -10,42 +10,45 @@
 </head>
 <body>
 <header><div class="brand"><img src="icon.png" alt="">Chess Reviewer</div>
-<div class="header-actions"><button id="watch" hidden>Watch games</button><button id="import" class="primary">＋ Import game</button></div></header>
+<div class="header-actions"><button id="watch" hidden>Watch games</button><button id="import" class="primary">+ Import game</button></div></header>
 <main>
 <section class="play">
   <div class="player"><i id="top-dot"></i><strong id="top"></strong><span id="result"></span></div>
   <div class="layout">
     <div class="meter" aria-hidden="true"><div id="balance"></div></div>
-    <div id="board" aria-label="Review board"></div>
+    <div class="board-wrap"><svg id="arrows" aria-hidden="true"></svg><div id="board" aria-label="Review board"></div></div>
   </div>
   <div class="player"><i id="bottom-dot"></i><strong id="bottom"></strong><span id="turn"></span></div>
   <nav aria-label="Replay">
-    <button id="flip" title="Flip board (F)">⇅ Flip</button>
-    <button id="start" aria-label="First position">|‹</button>
-    <button id="prev" aria-label="Previous move">‹</button>
-    <button id="next" aria-label="Next move">›</button>
-    <button id="end" aria-label="Final position">›|</button>
+    <button id="flip" title="Flip board (F)">? Flip</button>
+    <button id="start" aria-label="First position">|<</button>
+    <button id="prev" aria-label="Previous move"><</button>
+    <button id="next" aria-label="Next move">></button>
+    <button id="end" aria-label="Final position">>|</button>
     <button id="reset" title="Return to the recorded game">Return</button>
   </nav>
 </section>
 <section class="panel">
-  <div class="heading"><h1 id="title">Game review</h1><select aria-label="Search depth" id="depth"><option value="9">Quick · 9</option><option value="12" selected>Standard · 12</option><option value="16">Deep · 16</option></select></div>
+  <div class="heading"><h1 id="title">Game review</h1><select aria-label="Search depth" id="depth"><option value="9">Quick � 9</option><option value="12" selected>Standard � 12</option><option value="16">Deep � 16</option></select></div>
+  <div id="opening" class="opening" hidden></div>
   <div class="engine">
-    <div class="row"><b id="score">…</b><div><small>STOCKFISH 18 LITE</small><div id="status" role="status">Starting engine…</div></div><button id="pause">Pause</button></div>
+    <div class="row"><b id="score">.</b><div><small>STOCKFISH 18 LITE</small><div id="status" role="status">Starting engine.</div></div><button id="pause">Pause</button></div>
     <progress id="progress" value="0" max="1"></progress>
     <div id="suggestion"></div>
     <div id="line"></div>
+    <div id="candidates" aria-label="Top engine choices"></div>
   </div>
   <div class="heading"><h2>Evaluation</h2><span class="muted" id="counter"></span></div>
   <div id="plot" aria-label="Position evaluations"></div>
-  <div class="heading"><h2>Moves</h2><button id="critical">Next mistake ↗</button></div>
+  <div class="heading"><h2>Moves</h2><button id="critical">Next mistake ?</button></div>
   <div id="moves"></div>
-  <p id="tip">Use ← and → to replay. Select two squares to explore a line.</p>
+  <article id="coach" class="coach" hidden></article>
+  <p id="tip">Use  and  to replay. Select two squares to explore a line.</p>
 </section>
 </main>
 <footer><span id="source"></span><span id="sync"></span></footer>
 <dialog id="dialog">
-  <div class="heading"><h2 id="dialog-title">Import game</h2><button id="close" aria-label="Close">✕</button></div>
+  <div class="heading"><h2 id="dialog-title">Import game</h2><button id="close" aria-label="Close">?</button></div>
   <form id="lookup">
     <label>Chess.com username<input id="user" placeholder="Username" maxlength="50" required autocomplete="off"></label>
     <label id="date-label">Month (UTC)<input id="date" type="month" required></label>
@@ -56,10 +59,11 @@
   <div id="watch-options" hidden><button id="stop">Stop watching and clear recent games</button></div>
   <div id="manual">
     <div id="list"></div>
-    <label>Paste a single PGN<textarea id="pgn" placeholder="1. e4 e5 2. Nf3 Nc6 …" rows="4" maxlength="500000"></textarea></label>
+    <label>Paste a single PGN<textarea id="pgn" placeholder="1. e4 e5 2. Nf3 Nc6 ." rows="4" maxlength="500000"></textarea></label>
     <div class="row"><button id="file-btn">Open PGN file</button><input type="file" accept=".pgn,.txt" id="file" hidden><button id="paste" class="primary">Review PGN</button></div>
   </div>
 </dialog>
 <dialog id="promotion"><h2>Promote pawn to</h2><form method="dialog"><button value="q">Queen</button> <button value="r">Rook</button> <button value="b">Bishop</button> <button value="n">Knight</button></form></dialog>
 </body>
 </html>
+
