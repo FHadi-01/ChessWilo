@@ -1,116 +1,34 @@
-# Chess.com Game Reviewer 🏆
+# Chess Reviewer
 
-A browser-based chess game analysis tool powered by Stockfish AI via WebAssembly. Analyze your games from Chess.com with professional-grade evaluation, move suggestions, and opening patterns - all running locally in your browser for maximum privacy!
+Review finished standard chess games with Stockfish 18 Lite in Chrome. The extension includes the engine, rules, board pieces and a sample game. No separate download, account login, API key or local server is needed for the extension.
 
-## ✨ Features
+## Set up in Chrome
 
-- **Stockfish v17 Analysis** - Industry-standard chess engine running directly in browser
-- **PGN Import & Export** - Load any game to analyze positions
-- **Chess.com API Integration** - Fetch games by ID (public games) or PGN export
-- **Interactive Board UI** - Full drag-and-drop gameplay interface
-- **Evaluation Scores** - Centipawn evaluation + best move suggestions
-- **Privacy-First Architecture** - No data sent to servers, everything runs locally
+1. Download the repository with **Code → Download ZIP** and extract it. Keep the extracted folder in a permanent location.
+2. Open `chrome://extensions` in desktop Chrome 120 or later. Turn on **Developer mode**, choose **Load unpacked**, then select **code-samples** inside the extracted repository. This folder contains `manifest.json`.
+3. Pin **Chess Reviewer** from Chrome's extensions menu. Open it to see the Opera Game analyzed automatically.
+4. Choose **Watch games**, enter your public Chess.com username, and choose **Start watching**. Refresh any Chess.com play tabs that were already open when you installed the extension.
 
-## 🚀 Quick Start
+When updating an existing installation, replace the files in the same folder, click Reload in Chrome's extensions manager, then refresh open game pages.
 
-### Prerequisites
+## Background reviews
 
-You'll need the Stockfish WASM binary for full functionality. Download it once:
+While watching, the extension looks for a visible result dialog on supported Chess.com play pages. After the result appears it tries to read both player names and the recorded moves. The extension validates the moves before opening a review in an inactive tab. The **NEW** badge opens the latest pending review. Leave its tab open while it analyzes. Chrome can suspend inactive tabs.
 
-```bash
-# Windows PowerShell
-Invoke-WebRequest -Uri "https://github.com/official-stockfish/WASM_builds/releases/download/v17/stockfish-17.wasm" `
-    -OutFile "chess-reviewer-plans\code-samples\assets\stockfish-17.wasm"
+If the page layout, language or move list prevents detection, Chrome also checks the public monthly archive about once per minute. The archive may be cached for hours. If multiple games arrive together, only the newest opens automatically. Use **Import game** to choose another. The **!** badge indicates a lookup error. The extension retries after five minutes.
 
-# Or use Linux/Mac terminal:
-wget https://github.com/official-stockfish/WASM_builds/releases/download/v17/stockfish-17.wasm \
-    -O chess-reviewer-plans/code-samples/assets/stockfish-17.wasm
-```
+Select **Watching → Stop watching and clear recent games** to disable detection, cancel archive checks and remove the saved username and recent games. Existing review tabs remain open.
 
-### Running Locally
+## Manual import and review
 
-```bash
-# Navigate to project directory
-cd chess-reviewer-plans/code-samples
+- Under **Import game**, search by username and UTC month. Filter the results by opponent, game ID or URL. Choose the month the game ended. A game ID alone cannot identify its monthly archive.
+- If a game is missing, export its PGN from Chess.com, then open the file or paste the text. Use one standard game per import, up to 800 half-moves and 500 KB.
+- Click a move or the chart to jump. Use the arrow keys to step, Home and End to jump, and F to flip. Drag a piece or click two squares to try a line. **Return** goes back to the recorded game.
+- Scores are shown in pawns from White's perspective. Positive scores favor White. M indicates a forced mate. The suggested move is for the side to play. The selected depth is a target with a time limit per position. The displayed depth is the actual depth reached.
+- **Next mistake** jumps to a large change in evaluation. The labels are local estimates. See [analysis details](code-samples/README.md).
 
-# Start web server
-python -m http.server 8000
+## Privacy and dependencies
 
-# Open browser: http://localhost:8000/index.html
-```
+Analysis runs in a local Web Worker. The extension displays suggestions only in the reviewer. It does not inject advice into Chess.com. The public archive receives the requested username and month. Chrome stores watch settings and up to 12 recent game records locally. Manually pasted games are processed in the review tab. No tracking or cloud analysis service is included.
 
-## 📚 Documentation
-
-- **[README.md](code-samples/README.md)** - Complete usage guide and API reference  
-- **[GETTING_STARTED.md](code-samples/GETTING_STARTED.md)** - Step-by-step setup instructions
-- **[INTEGRATION_CHECKLIST.md](code-samples/INTEGRATION_CHECKLIST.md)** - Quick deployment verification
-
-## 🎮 How to Use
-
-### Method 1: Upload PGN File (Recommended)
-
-1. Open the app in browser: http://localhost:8000/index.html
-2. Click "Upload PGN" button
-3. Select any PGN file from Chess.com or other sources
-4. Game loads automatically with board position and move history
-
-### Method 2: Load from Chess.com (Public Games Only)
-
-1. Visit a public game on [Chess.com](https://www.chess.com/play/game/[GAME_ID])
-2. Copy the numeric game ID from URL
-3. Paste into app's "Game ID" field
-4. Click "Load Game" - PGN will be fetched and displayed
-
-### Analysis Features
-
-- **Evaluate Position** - Get centipawn score (e.g., +18.5)
-- **Best Move Suggestions** - Engine recommends optimal moves
-- **Adjust Depth Slider** - Higher depth = more accurate but slower
-- **Undo/Reset** - Experiment with different lines
-- **Move History Display** - See all moves in PGN notation
-
-## 🛠️ Technical Stack
-
-| Component | Technology | License |
-|-----------|------------|---------|
-| Chess Logic | [chess.js](https://github.com/jhlynn/chess.js) | MIT |
-| Board UI | [chessboard.js](https://github.com/jhlynn/chess.js) | MIT |
-| Chess Engine | Stockfish v17 (WASM) | Apache 2.0 |
-
-## 🔒 Privacy & Security
-
-- ✅ **All analysis happens locally** - No game data sent to servers
-- ✅ **No API keys required** for public games
-- ✅ **Offline support** after initial WASM download
-- ✅ **Open-source** - Full code transparency available in repo
-
-## 📈 Performance Notes
-
-- Initial load: ~30 seconds (downloading Stockfish WASM, then caching)
-- Subsequent loads: <1 second (WASM cached in browser)
-- Analysis speed: Depends on CPU and selected depth setting
-
-## 🔮 Roadmap
-
-See [`RESEARCH_AND_PLAN.md`](./RESEARCH_AND_PLAN.md) for complete architecture documentation and Phase 2 enhancements including multi-engine comparison, opening explorer integration, and player statistics dashboard.
-
-## 🤝 Contributing
-
-This project is built using open-source technology with a privacy-first approach. Feel free to:
-- Submit bug reports or feature requests via issues
-- Fork the repo and create pull requests
-- Share improvements to the UI or documentation
-
-## 📄 License
-
-Built with ❤️ for the chess community. All code in this repository is available under MIT License.
-
-## 🙏 Acknowledgments
-
-- **Stockfish** - World's leading open-source chess engine  
-- **[Chess.com API](https://github.com/chesscom/api)** - Public game data access
-- **[chess.js & chessboard.js](https://github.com/jhlynn/chess.js)** - Chess logic and UI libraries
-
----
-
-Made with ♟️ and 🏳️‍🌈 using open-source technology.
+[Setup and troubleshooting](code-samples/GETTING_STARTED.md) · [Dependencies and licenses](code-samples/assets/README.md) · [Implementation notes](code-samples/INTEGRATION_CHECKLIST.md)

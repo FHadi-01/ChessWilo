@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Chess Reviewer",
+  "description": "Watch for finished Chess.com games and review each move locally with Stockfish 18 Lite.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "120",
+  "action": {
+    "default_title": "Open Chess Reviewer"
+  },
+  "icons": {
+    "128": "icon.png"
+  },
+  "permissions": [
+    "alarms",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.chess.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://api.chess.com"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.chess.com/play/*",
+        "https://www.chess.com/game/live/*",
+        "https://www.chess.com/live*"
+      ],
+      "js": [
+        "finished.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

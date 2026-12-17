@@ -1,375 +1,65 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chess.com Game Reviewer - Stockfish WASM</title>
-    
-    <!-- Load chess.js and chessboard.js from CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chesscomjs@1.4.0/dist/chessboard-1.min.css">
-    <script src="https://unpkg.com/@chrisoakman/chesscomjs@1.4.0/dist/chessboard-1.min.js"></script>
-    
-    <!-- Custom styles -->
-    <link rel="stylesheet" href="css/styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Reviewer</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="css/styles.css">
+<script type="module" src="app.js"></script>
 </head>
 <body>
-    <div id="app">
-        <!-- Loading Overlay (shown during WASM initialization) -->
-        <div id="loading-overlay" class="loading-overlay hidden">
-            <div class="spinner"></div>
-            <p id="loading-text" class="loading-text">Loading Stockfish Engine...</p>
-        </div>
-
-        <!-- Main Header -->
-        <header class="main-header">
-            <h1>♟️ Chess.com Game Reviewer</h1>
-            <p class="header-subtitle">Analyze your games with Stockfish v17 (WASM)</p>
-        </header>
-
-        <!-- Main Content Grid -->
-        <div class="main-container">
-            
-            <!-- LEFT PANEL: Board and Player Info -->
-            <aside class="left-panel" id="left-panel">
-                
-                <!-- Game Status Bar -->
-                <section class="game-status-bar">
-                    <div class="status-row">
-                        <div>
-                            <span id="game-status" class="game-status">Ready</span>
-                            <p id="fen-display" class="fen-display"></p>
-                        </div>
-                        <button id="analyze-btn" class="btn btn-primary">Analyze Position</button>
-                    </div>
-                    
-                    <!-- Score Gauge -->
-                    <div id="score-gauge" class="score-gauge-container hidden">
-                        <div id="evaluation-score" class="score-display score-neutral"></div>
-                        <span class="score-label">Position Evaluation (Centipawns)</span>
-                    </div>
-
-                    <!-- Best Move Suggestion -->
-                    <div id="engine-suggestion" class="suggestion-box-wrapper hidden">
-                        <div class="suggestion-header">
-                            <span class="engine-icon">SF</span>
-                            <span class="suggestion-title">Engine Suggests:</span>
-                        </div>
-                        <p id="best-move" class="best-move-suggestion"></p>
-                        
-                        <!-- Principal Variation Display -->
-                        <div class="pv-display hidden">
-                            <span class="pv-label">Principal Variation</span>
-                            <span id="principal-variation"></span>
-                        </div>
-                    </div>
-
-                    <!-- Undo/Reset Controls -->
-                    <div class="action-buttons">
-                        <button id="undo-btn" class="btn btn-secondary">Undo Move</button>
-                        <button id="reset-btn" class="btn btn-danger">Reset Game</button>
-                    </div>
-                </section>
-
-                <!-- Players Section -->
-                <section class="players-section">
-                    <h3 style="margin: 0 0 1rem 0; color: #bac1dc;">Players</h3>
-                    <div class="players-grid">
-                        <div class="player-card" id="white-player">
-                            <span class="player-icon">♙</span>
-                            <div>
-                                <div class="player-name">White Player</div>
-                                <div class="player-rating">Rating: TBD</div>
-                            </div>
-                        </div>
-                        
-                        <div class="player-card" id="black-player">
-                            <span class="player-icon">♟</span>
-                            <div>
-                                <div class="player-name">Black Player</div>
-                                <div class="player-rating">Rating: TBD</div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Board Container -->
-                <section class="board-container">
-                    <div id="chessboard"></div>
-                    
-                    <!-- Moves List (Optional) -->
-                    <div style="margin-top: 1rem;">
-                        <h4 style="margin: 0; color: #bac1dc;">Moves</h4>
-                        <div id="moves-list" class="moves-list" style="min-height: 60px;"></div>
-                    </div>
-                </section>
-
-            </aside>
-
-            <!-- RIGHT PANEL: Controls and Analysis -->
-            <main class="right-panel">
-                
-                <!-- Evaluation Panel (Main Feature) -->
-                <section id="evaluation-panel" class="evaluation-panel">
-                    
-                    <div class="panel-header">
-                        <h2 class="panel-title">Analysis & Evaluation</h2>
-                        
-                        <!-- Toggle Button for Advanced Options -->
-                        <button id="toggle-advanced" class="btn btn-secondary" type="button">
-                            Show Advanced Options ▾
-                        </button>
-
-                    </div>
-
-                    <!-- Score Gauge (also shown in left panel) -->
-                    <div class="score-gauge-container" style="margin-bottom: 1.5rem;">
-                        <div id="evaluation-score-right" class="score-display score-neutral">
-                            ≈ Draw
-                        </div>
-                        <span class="score-label">Position Evaluation</span>
-                    </div>
-
-                    <!-- Engine Suggestion -->
-                    <div id="engine-suggestion" class="suggestion-box-wrapper hidden">
-                        <div class="suggestion-header">
-                            <span class="engine-icon">SF</span>
-                            <span class="suggestion-title">Engine Suggests:</span>
-                        </div>
-                        <p id="best-move" class="best-move-suggestion"></p>
-
-                        <!-- Principal Variation Display -->
-                        <div class="pv-display hidden">
-                            <span class="pv-label">Principal Variation</span>
-                            <span id="principal-variation"></span>
-                        </div>
-                    </div>
-
-                </section>
-
-                <!-- Controls Section -->
-                <section class="controls-section">
-                    
-                    <h3 style="margin: 0 0 1rem 0; color: #bac1dc;">Load Game</h3>
-                    
-                    <!-- Game ID Input -->
-                    <div id="game-input-group" class="control-group">
-                        <label for="game-id-input" class="control-label">Game ID:</label>
-                        <input type="text" id="game-id-input" placeholder="Enter Chess.com game ID">
-                        <button id="load-game-btn" class="btn btn-primary">Load Game</button>
-                    </div>
-
-                    <!-- PGN Upload -->
-                    <div class="file-upload-wrapper">
-                        <label for="pgn-file-input" class="file-upload-label">
-                            <span class="file-upload-text">📁 Click to upload a PGN file or paste content</span>
-                        </label>
-                        <input type="file" id="pgn-file-input" accept=".pgn,.txt" class="file-input-wrapper">
-                    </div>
-
-                </section>
-
-                <!-- Analysis Controls -->
-                <section class="controls-section">
-                    
-                    <h3 style="margin: 0 0 1rem 0; color: #bac1dc;">Analysis Settings</h3>
-                    
-                    <div class="controls-grid">
-                        
-                        <!-- Depth Slider -->
-                        <div id="depth-control" class="control-group">
-                            <label for="analysis-depth" class="control-label">Depth:</label>
-                            
-                            <input type="range" 
-                                   id="analysis-depth" 
-                                   min="5" 
-                                   max="20" 
-                                   value="15" 
-                                   class="slider-input">
-                            
-                            <span id="depth-value-display" class="value-display">15</span>
-                        </div>
-
-                    </div>
-
-                </section>
-
-            </main>
-        </div>
-
-        <!-- Advanced Options Panel (Hidden by default) -->
-        <aside id="advanced-options-panel" class="advanced-controls hidden">
-            
-            <h3 style="margin: 0 0 1rem 0; color: #bac1dc;">Advanced Settings</h3>
-            
-            <div class="advanced-options-grid">
-                
-                <!-- Engine Selection -->
-                <div>
-                    <label for="engine-type" class="control-label">Engine Type:</label>
-                    <select id="engine-type" style="flex: 1; padding: 0.75rem; background-color: #45475a; border: none; color: #cdd6f4; border-radius: 6px;">
-                        <option value="stockfish">Stockfish v17 (WASM)</option>
-                        <option value="lc0" disabled>LC0 (Leela Chess Zero) - Coming Soon</option>
-                    </select>
-                </div>
-
-                <!-- Analysis Timeout -->
-                <div>
-                    <label for="analysis-timeout" class="control-label">Timeout:</label>
-                    <input type="number" 
-                           id="analysis-timeout" 
-                           value="5000" 
-                           min="1000" 
-                           max="30000"
-                           style="flex: 1; padding: 0.75rem; background-color: #45475a; border: none; color: #cdd6f4; border-radius: 6px;">
-                    <span style="font-size: 0.875rem; color: #bac1dc;">ms</span>
-                </div>
-
-            </div>
-
-        </aside>
-
-    </div>
-
-    <!-- Custom JavaScript Application -->
-    <script src="app.js"></script>
-
-    <!-- Application Event Listeners (after app is initialized) -->
-    <script>
-        // These event listeners will be attached after the app is mounted
-        
-        document.addEventListener('DOMContentLoaded', async function() {
-            
-            // Get references to key elements
-            const analyzeBtn = document.getElementById('analyze-btn');
-            const loadGameBtn = document.getElementById('load-game-btn');
-            const undoBtn = document.getElementById('undo-btn');
-            const resetBtn = document.getElementById('reset-btn');
-            const pgnFileInput = document.getElementById('pgn-file-input');
-            const depthSlider = document.getElementById('analysis-depth');
-            const toggleAdvancedBtn = document.getElementById('toggle-advanced');
-            
-            // Wait for app to initialize, then attach event listeners
-            await new Promise(resolve => setTimeout(resolve, 100));
-
-            if (analyzeBtn) {
-                analyzeBtn.addEventListener('click', async () => {
-                    try {
-                        const depth = parseInt(depthSlider.value);
-                        console.log(`Analyzing at depth ${depth}...`);
-                        
-                        // Show analysis progress
-                        app.showLoading(`Analyzing position (${depth})...`);
-
-                        await app.analyzePosition();
-
-                        app.hideLoading();
-                    } catch (error) {
-                        console.error('Analysis failed:', error);
-                        alert('Failed to analyze: ' + error.message);
-                    }
-                });
-            }
-
-            if (loadGameBtn) {
-                loadGameBtn.addEventListener('click', async () => {
-                    try {
-                        const gameId = document.getElementById('game-id-input').value;
-                        
-                        // Validate game ID
-                        const cleanId = gameId.trim();
-                        if (!cleanId || isNaN(cleanId)) {
-                            throw new Error('Invalid game ID. Please enter a numeric ID.');
-                        }
-
-                        console.log(`Loading game: ${cleanId}`);
-                        
-                        // Show loading overlay
-                        app.showLoading(`Loading game ${cleanId}...`);
-
-                        await app.loadGame(cleanId);
-
-                        app.hideLoading();
-                    } catch (error) {
-                        console.error('Error loading game:', error);
-                        alert(`Failed to load game: ${error.message}`);
-                        
-                        app.hideLoading();
-                    }
-                });
-            }
-
-            if (undoBtn) {
-                undoBtn.addEventListener('click', () => {
-                    app.undoMove();
-                });
-            }
-
-            if (resetBtn) {
-                resetBtn.addEventListener('click', () => {
-                    app.resetGame();
-                });
-            }
-
-            // PGN file upload handler
-            pgnFileInput.addEventListener('change', function(e) {
-                loadPGNFromFile(pgnFileInput);
-            });
-
-            if (toggleAdvancedBtn) {
-                toggleAdvancedBtn.addEventListener('click', () => {
-                    const panel = document.getElementById('advanced-options-panel');
-                    
-                    if (panel.classList.contains('hidden')) {
-                        panel.classList.remove('hidden');
-                        toggleAdvancedBtn.textContent = 'Hide Advanced Options ▾';
-                    } else {
-                        panel.classList.add('hidden');
-                        toggleAdvancedBtn.textContent = 'Show Advanced Options ▾';
-                    }
-                });
-            }
-
-            // Depth slider handler with live display update
-            depthSlider.addEventListener('input', function(e) {
-                const valueDisplay = document.getElementById('depth-value-display');
-                if (valueDisplay) {
-                    valueDisplay.textContent = e.target.value;
-                }
-            });
-
-        });
-
-        /** Load a game from Chess.com API */
-        async function loadGame() {
-            const gameIdInput = document.getElementById('game-id-input');
-            await app.loadGame(gameIdInput.value);
-        }
-
-        /** Load PGN from file input */
-        function loadPGNFromFile(inputElement) {
-            if (inputElement.files && inputElement.files.length > 0) {
-                const file = inputElement.files[0];
-                
-                // Use FileReader to read file content
-                const reader = new FileReader();
-                
-                reader.onload = async function(e) {
-                    try {
-                        await app.loadPGNFromFile({ files: [file] });
-                        
-                        // Update UI with loaded PGN info
-                        document.querySelector('.game-status').textContent = 
-                            `PGN Loaded (${(e.target.result.length / 1024).toFixed(1)} KB)`;
-                    } catch (error) {
-                        alert(`Error loading PGN: ${error.message}`);
-                    }
-                };
-                
-                reader.readAsText(file);
-            }
-        }
-
-    </script>
+<header><div class="brand"><img src="icon.png" alt="">Chess Reviewer</div>
+<div class="header-actions"><button id="watch" hidden>Watch games</button><button id="import" class="primary">＋ Import game</button></div></header>
+<main>
+<section class="play">
+  <div class="player"><i id="top-dot"></i><strong id="top"></strong><span id="result"></span></div>
+  <div class="layout">
+    <div class="meter" aria-hidden="true"><div id="balance"></div></div>
+    <div id="board" aria-label="Review board"></div>
+  </div>
+  <div class="player"><i id="bottom-dot"></i><strong id="bottom"></strong><span id="turn"></span></div>
+  <nav aria-label="Replay">
+    <button id="flip" title="Flip board (F)">⇅ Flip</button>
+    <button id="start" aria-label="First position">|‹</button>
+    <button id="prev" aria-label="Previous move">‹</button>
+    <button id="next" aria-label="Next move">›</button>
+    <button id="end" aria-label="Final position">›|</button>
+    <button id="reset" title="Return to the recorded game">Return</button>
+  </nav>
+</section>
+<section class="panel">
+  <div class="heading"><h1 id="title">Game review</h1><select aria-label="Search depth" id="depth"><option value="9">Quick · 9</option><option value="12" selected>Standard · 12</option><option value="16">Deep · 16</option></select></div>
+  <div class="engine">
+    <div class="row"><b id="score">…</b><div><small>STOCKFISH 18 LITE</small><div id="status" role="status">Starting engine…</div></div><button id="pause">Pause</button></div>
+    <progress id="progress" value="0" max="1"></progress>
+    <div id="suggestion"></div>
+    <div id="line"></div>
+  </div>
+  <div class="heading"><h2>Evaluation</h2><span class="muted" id="counter"></span></div>
+  <div id="plot" aria-label="Position evaluations"></div>
+  <div class="heading"><h2>Moves</h2><button id="critical">Next mistake ↗</button></div>
+  <div id="moves"></div>
+  <p id="tip">Use ← and → to replay. Select two squares to explore a line.</p>
+</section>
+</main>
+<footer><span id="source"></span><span id="sync"></span></footer>
+<dialog id="dialog">
+  <div class="heading"><h2 id="dialog-title">Import game</h2><button id="close" aria-label="Close">✕</button></div>
+  <form id="lookup">
+    <label>Chess.com username<input id="user" placeholder="Username" maxlength="50" required autocomplete="off"></label>
+    <label id="date-label">Month (UTC)<input id="date" type="month" required></label>
+    <button class="primary" id="search">Find games</button>
+  </form>
+  <p id="hint"></p>
+  <p id="error" role="alert"></p>
+  <div id="watch-options" hidden><button id="stop">Stop watching and clear recent games</button></div>
+  <div id="manual">
+    <div id="list"></div>
+    <label>Paste a single PGN<textarea id="pgn" placeholder="1. e4 e5 2. Nf3 Nc6 …" rows="4" maxlength="500000"></textarea></label>
+    <div class="row"><button id="file-btn">Open PGN file</button><input type="file" accept=".pgn,.txt" id="file" hidden><button id="paste" class="primary">Review PGN</button></div>
+  </div>
+</dialog>
+<dialog id="promotion"><h2>Promote pawn to</h2><form method="dialog"><button value="q">Queen</button> <button value="r">Rook</button> <button value="b">Bishop</button> <button value="n">Knight</button></form></dialog>
 </body>
 </html>
