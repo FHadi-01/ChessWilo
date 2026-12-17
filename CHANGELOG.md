@@ -2,6 +2,10 @@
 
 Notable user-facing changes are recorded here. This changelog does not imply that a version has been published to the Chrome Web Store.
 
+## 1.2.4
+
+- Give the platform, username, month, and search controls equal heights so their edges align in the import dialog.
+
 ## 1.2.3
 
 - Refresh the reviewer and extension UI with a consistent charcoal, gray, and Chess.com green palette.
