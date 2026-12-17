@@ -1,870 +1,446 @@
-/**
- * Chess.com Game Reviewer - Main Application Logic
- * 
- * This module provides:
- * 1. Stockfish WASM engine integration
- * 2. PGN parsing and game state management
- * 3. Chess.com API integration (optional)
- * 4. Analysis and evaluation functions
- */
+import {Chess} from './vendor/chess.js';
+import {Engine} from './engine.js';
+import {month, gamesFor, username} from './archive.js';
 
-// ============================================
-// MODULE CONFIGURATION
-// ============================================
-
-const CONFIG = {
-    // Engine configuration
-    ENGINE: {
-        WASM_PATH: '/assets/stockfish-17.wasm',           // Path to Stockfish WASM file
-        DEFAULT_DEPTH: 15,                                // Default analysis depth
-        MAX_DEPTH: 20,                                    // Maximum analysis depth
-        EVALUATION_TIMEOUT_MS: 3000,                      // Timeout for position evaluation
-    },
-
-    // Chess.com API configuration (if using server backend)
-    CHESS_COM_API: {
-        BASE_URL: 'https://api.chesscom.net/v2',
-        USE_SERVER: false,                                // Set to true if using server backend
-    },
-
-    // UI Configuration
-    UI: {
-        SHOW_EVALUATION: true,                            // Show evaluation panel by default
-        HIDE_ADVANCED_OPTIONS_ON_LOAD: true,              // Hide advanced controls initially
-    }
+const $ = id => document.getElementById(id);
+const extension = location.protocol === 'chrome-extension:';
+const button = (label, action) => {
+  const el = document.createElement('button');
+  el.textContent = label;
+  el.onclick = action;
+  return el;
 };
+let game, positions, cursor, flipped = false, chosen, branch = [];
+let engine, paused, busy, partial, generation = 0;
+let archiveID = new URLSearchParams(location.search).get('game');
 
-
-// ============================================
-// CHESS GAME CLASS (Wrapper around chess.js)
-// ============================================
-
-class ChessGame {
-    /**
-     * Initialize a new chess game
-     */
-    constructor() {
-        this.game = new window.Chess();  // Import from chess.js library
-        this.moveHistory = [];           // Store moves for analysis
-        this.isGameOver = false;         // Track if game is in progress
-    }
-
-    /**
-     * Make a move on the board
-     */
-    makeMove(move) {
-        try {
-            const result = this.game.move(move);
-            
-            if (result === null) {
-                console.warn(`Invalid move: ${move}`);
-                return false;
-            }
-
-            // Store move for later analysis
-            this.moveHistory.push({
-                from: result.from,
-                to: result.to,
-                promotion: result.promotion,
-                san: move,
-                isWhite: this.game.turn() === 'w'
-            });
-
-            return true;
-        } catch (error) {
-            console.error(`Error making move ${move}:`, error);
-            throw error;
-        }
-    }
-
-    /**
-     * Get current FEN representation of the position
-     */
-    getFen() {
-        return this.game.fen();
-    }
-
-    /**
-     * Undo last move (if available)
-     */
-    undoMove() {
-        if (this.moveHistory.length === 0) return false;
-
-        const lastMove = this.moveHistory.pop();
-        this.game.undo(); // chess.js handles the actual undo
-        
-        return true;
-    }
-
-    /**
-     * Reset game to starting position
-     */
-    reset() {
-        this.game.reset();
-        this.moveHistory = [];
-        this.isGameOver = false;
-        return true;
-    }
-
-    /**
-     * Check if game is in checkmate or stalemate
-     */
-    isInCheckmate() {
-        return this.game.in_checkmate();
-    }
-
-    /**
-     * Get checkmate info if applicable
-     */
-    getCheckmateInfo() {
-        const mateIn = this.game.in_checkmate() ? 
-            Math.abs(this.game.halfmove_clock()) / 2 : null;
-        
-        return { isMate: this.isInCheckmate(), mateIn };
-    }
-
-    /**
-     * Convert move history to PGN format
-     */
-    toPGN() {
-        const moves = this.moveHistory.map(m => m.san).join(' ');
-        return `1. ${moves}`;
-    }
+function position(board, command, move) {
+  const fen = board.fen();
+  const pos = {fen, command, move};
+  if (board.isCheckmate()) pos.score = {cp: board.turn() === 'w' ? -100000 : 100000, mate: 0, end:'Checkmate'};
+  else if (board.isDraw()) pos.score = {cp:0, end:'Draw'};
+  return pos;
 }
 
-
-// ============================================
-// STOCKFISH ENGINE CLASS (WASM Implementation)
-// ============================================
-
-class StockfishEngine {
-    /**
-     * Initialize the Stockfish engine using WebAssembly
-     */
-    static async init(wasmPath = CONFIG.ENGINE.WASM_PATH) {
-        console.log('Initializing Stockfish WASM engine...');
-        
-        try {
-            // Fetch and instantiate WASM module
-            const response = await fetch(wasmPath);
-            if (!response.ok) {
-                throw new Error(`Failed to load WASM: ${response.status} ${response.statusText}`);
-            }
-
-            const buffer = await response.arrayBuffer();
-            
-            // Create memory for engine communication
-            const memory = new WebAssembly.Memory({ initial: 256 });
-            
-            // Instantiate the engine
-            const module = await WebAssembly.instantiate(buffer, {
-                env: { wasmMemory: memory }
-            });
-
-            console.log('Stockfish WASM initialized successfully');
-            return new StockfishEngine(module.instance);
-        } catch (error) {
-            console.error('Error initializing Stockfish:', error);
-            
-            // Fallback to mock engine for development/demo purposes
-            if (process.env.NODE_ENV === 'development') {
-                console.warn('Using mock Stockfish for demo purposes');
-                return new MockStockfishEngine();
-            }
-            
-            throw error;
-        }
-    }
-
-    /**
-     * Create a new Stockfish engine instance
-     */
-    constructor(instance) {
-        this.instance = instance;
-        this.exports = instance.exports;
-        
-        // Store engine state
-        this.currentFen = null;
-        this.positionMoves = [];
-        this.lastAnalysisTimeoutId = null;
-    }
-
-    /**
-     * Set position for the board (UCI format)
-     */
-    setPosition(moves) {
-        const fen = new ChessGame().game.fen(); // This would need proper integration with chess.js
-        
-        if (moves && moves.length > 0) {
-            this.positionMoves = moves;
-            
-            // In production: Build FEN from moves or use provided FEN
-            // For now, we'll track the position internally
-        }
-
-        return fen;
-    }
-
-    /**
-     * Set FEN directly (for position analysis without move history)
-     */
-    setFen(fen) {
-        this.currentFen = fen;
-        this.positionMoves = [];
-    }
-
-    /**
-     * Evaluate current position and get best move
-     */
-    async go(depth = CONFIG.ENGINE.DEFAULT_DEPTH, timeMs = 5000) {
-        
-        // Clear any existing timeout
-        if (this.lastAnalysisTimeoutId) {
-            clearTimeout(this.lastAnalysisTimeoutId);
-            this.lastAnalysisTimeoutId = null;
-        }
-
-        console.log(`Analyzing position at depth ${depth}...`);
-
-        // Configure engine for evaluation (disable strength limit)
-        const configCommand = [
-            'position', 
-            'startpos',  // Will be overwritten by setPosition() calls
-            'moves', ...this.positionMoves.join(' ')
-        ];
-
-        // In production, this would interact with WASM memory to set up the position
-        // and then call go() to run analysis
-        
-        // Mock implementation for planning/demo:
-        const mockResult = {
-            score: 0,     // Would be actual centipawn evaluation
-            depth: depth,
-            bestMove: null,
-            pv: 'e4 e5 Nf3 Nc6', // Example principal variation
-            timeMs: timeMs
-        };
-
-        console.log(`Analysis complete. Depth: ${mockResult.depth}, PV: ${mockResult.pv}`);
-        
-        return mockResult;
-    }
-
-    /**
-     * Get evaluation score (centipawns) for current position
-     */
-    async evaluate() {
-        const result = await this.go();
-        // Score in centipawns (positive for White advantage, negative for Black)
-        return result.score / 100; 
-    }
-
-    /**
-     * Get best move suggestion
-     */
-    getBestMove() {
-        // In production: Parse UCI output from WASM
-        // Returns object with san notation (e.g., "Nf3")
-        return null;
-    }
-
-    /**
-     * Get principal variation (best line)
-     */
-    getPv() {
-        // In production: Extract PV from engine output
-        return 'e4 e5 Nf3 Nc6 Bb5'; // Mock
-    }
+function load(pgn, source, black = false) {
+  if (!pgn?.trim() || pgn.length > 500000) throw Error('Choose one PGN under 500,000 characters.');
+  const chess = new Chess();
+  if ((pgn.match(/^\[Event\s/gm) || []).length > 1) throw Error('Paste just one game at a time.');
+  chess.loadPgn(pgn.trim().replace(/^\uFEFF/, ''));
+  const moves = chess.history({verbose:true});
+  if (!moves.length || moves.length > 800) throw Error('Choose a game with 1–800 half-moves.');
+  const replay = new Chess(moves[0].before);
+  const start = 'position fen ' + replay.fen();
+  const path = [position(replay, start)];
+  let command = start + ' moves';
+  for (const move of moves) {
+    replay.move(move);
+    command += ' ' + move.lan;
+    path.push(position(replay, command, move));
+  }
+  game = chess.getHeaders();
+  positions = path;
+  cursor = 0;
+  flipped = black;
+  chosen = null;
+  branch = [];
+  $('source').textContent = source;
+  $('result').textContent = game.Result === '*' ? 'Study' : game.Result;
+  $('title').textContent = 'Game review';
+  document.title = (game.White || 'White') + ' vs ' + (game.Black || 'Black') + ' · Chess Reviewer';
+  $('moves').replaceChildren();
+  $('plot').replaceChildren();
+  for (const [i,p] of positions.entries()) {
+    const bar = button('', () => go(i));
+    bar.append(document.createElement('i'));
+    p.bar = bar;
+    $('plot').append(bar);
+    if (!i) continue;
+    p.label = p.move.before.split(' ')[5] + (p.move.color === 'w' ? '. ' : '… ') + p.move.san;
+    p.btn = button(p.label, () => go(i));
+    if (i === 1 && p.move.color === 'b') p.btn.style.gridColumn = '2';
+    p.mark = document.createElement('span');
+    p.btn.append(p.mark);
+    $('moves').append(p.btn);
+  }
+  $('moves').scrollTop = 0;
+  restart();
+  draw();
 }
 
-
-// ============================================
-// MOCK ENGINE FOR DEMO/DEVELOPMENT
-// ============================================
-
-class MockStockfishEngine {
-    constructor() {
-        this.position = new ChessGame();
-    }
-
-    setPosition(moves) {
-        for (let move of moves) {
-            this.position.makeMove(move);
-        }
-        return this.position.getFen();
-    }
-
-    setFen(fen) {
-        // Mock - just acknowledge the FEN
-        console.log(`Setting position to: ${fen}`);
-        return true;
-    }
-
-    async go(depth = 15, timeMs = 5000) {
-        const startTime = Date.now();
-        
-        // Simulate analysis time
-        await new Promise(resolve => setTimeout(resolve, Math.min(timeMs, 200)));
-
-        const fen = this.position.getFen();
-        const positionAnalysis = MockEngineAnalyzer.analyze(fen);
-
-        return {
-            score: positionAnalysis.score * 100, // Convert to centipawns
-            depth: depth,
-            bestMove: positionAnalysis.bestMove,
-            pv: positionAnalysis.pv,
-            timeMs: Date.now() - startTime
-        };
-    }
-
-    evaluate() {
-        const fen = this.position.getFen();
-        return MockEngineAnalyzer.analyze(fen).score / 100;
-    }
-
-    getBestMove() {
-        const result = MockEngineAnalyzer.analyze(this.position.getFen());
-        return result.bestMove;
-    }
-
-    getPv() {
-        const result = MockEngineAnalyzer.analyze(this.position.getFen());
-        return result.pv;
-    }
+const current = () => branch.at(-1) || positions[cursor];
+function go(index) {
+  const hadLine = branch.length > 0;
+  branch = [];
+  chosen = null;
+  cursor = Math.max(0, Math.min(index,positions.length-1));
+  if (hadLine && !paused) restart();
+  draw();
+}
+function back() {
+  if (!branch.length) return go(cursor-1);
+  branch.pop();
+  chosen = null;
+  if (!paused) restart();
+  draw();
+}
+function select(sq) {
+  const pos = current();
+  const chess = new Chess(pos.fen);
+  const choices = chosen ? chess.moves({square:chosen, verbose:true}).filter(m => m.to === sq) : [];
+  if (!choices.length) {
+    chosen = chosen !== sq && chess.get(sq)?.color === chess.turn() ? sq : null;
+    drawBoard();
+    return;
+  }
+  const play = move => {
+    if (current() !== pos || !move) return;
+    chess.move(move);
+    const cmd = pos.command + (pos.command.includes(' moves ') ? ' ' : ' moves ') + move.lan;
+    branch.push(position(chess, cmd, move));
+    chosen = null;
+    if (!paused) restart();
+    draw();
+  };
+  if (choices.length === 1) return play(choices[0]);
+  const dlg = $('promotion');
+  dlg.returnValue = '';
+  dlg.onclose = () => play(choices.find(m => m.promotion === dlg.returnValue));
+  dlg.showModal();
 }
 
-
-// ============================================
-// MOCK ANALYZER (For Demo Purposes)
-// ============================================
-
-class MockEngineAnalyzer {
-    /**
-     * Analyze a position using mock/simple evaluation logic
-     */
-    static analyze(fen) {
-        // Simple material counting for demo purposes
-        
-        const pieces = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
-        
-        // Extract pieces from FEN (simplified - full implementation would parse all squares)
-        const parts = fen.split(' ')[0].split('/');
-        
-        for (const part of parts) {
-            for (let i = 0; i < part.length; i++) {
-                const piece = part[i];
-                if (!piece || piece === '/') continue;
-
-                // Determine color and type
-                const isWhite = piece.match(/[nbqrk]/);
-                pieces[isWhite ? 'w' : 'b'][piece.toLowerCase()]++;
-            }
-        }
-
-        // Calculate material difference (simplified)
-        const whiteMaterial = 
-            pieces.w.n * 30 + pieces.w.b * 32 + pieces.w.r * 50 + pieces.w.q * 90;
-        const blackMaterial = 
-            pieces.b.n * 30 + pieces.b.b * 32 + pieces.b.r * 50 + pieces.b.q * 90;
-
-        // Convert to centipawns (with pawn scaling)
-        const materialDiff = whiteMaterial - blackMaterial;
-        const scoreCpn = Math.round(materialDiff / 1.5);
-
-        // Generate a mock principal variation based on position type
-        let pv = '';
-        
-        if (scoreCpn > 200) {
-            // White advantage - suggest aggressive play
-            pv = this.generateSuggestionForWhiteAdvantage();
-        } else if (scoreCpn < -200) {
-            // Black advantage - suggest defensive or counterplay moves
-            pv = this.generateSuggestionForBlackAdvantage();
-        } else {
-            // Equal position - suggest solid development
-            pv = this.generateSuggestionForEqualPosition();
-        }
-
-        return {
-            score: scoreCpn,
-            bestMove: this.getBestMoveForScore(scoreCpn),
-            pv: pv
-        };
+function drawBoard() {
+  const {fen,move} = current();
+  const board = new Chess(fen);
+  const targets = chosen ? board.moves({square:chosen, verbose:true}).map(m => m.to) : [];
+  const frag = document.createDocumentFragment();
+  for (let i=0; i<64; i++) {
+    const n = flipped ? 63-i : i;
+    const file = 'abcdefgh'[n%8], rank = 8-Math.floor(n/8);
+    const sq = file + rank, piece = board.get(sq);
+    const cell = button('', () => select(sq));
+    cell.className = 'square ' + ((n%8+rank)%2 ? 'dark' : 'light');
+    cell.setAttribute('aria-label', sq + (piece ? ' ' + piece.color + piece.type : ''));
+    if ([move?.from, move?.to].includes(sq)) cell.classList.add('last');
+    if (sq === chosen) cell.classList.add('selected');
+    if (targets.includes(sq)) cell.classList.add('target');
+    if (piece) {
+      const img = new Image();
+      img.alt = '';
+      img.src = 'pieces/' + piece.color + piece.type.toUpperCase() + '.svg';
+      cell.append(img);
+      img.ondragstart = e => e.dataTransfer.setData('text/plain',sq);
     }
-
-    static generateSuggestionForWhiteAdvantage() {
-        const suggestions = ['e4', 'Nf3', 'Bb5+', 'Qh5+', 'Rg1'];
-        return suggestions[Math.floor(Math.random() * suggestions.length)];
+    cell.ondragover = e => e.preventDefault();
+    cell.ondrop = e => {
+      e.preventDefault();
+      const from = e.dataTransfer.getData('text/plain');
+      if (/^[a-h][1-8]$/.test(from) && board.get(from)?.color === board.turn()) {
+        chosen = from;
+        select(sq);
+      }
+    };
+    for (const [show,value,cls] of [[i%8===0,rank,'rank'],[i>=56,file,'file']]) {
+      if (!show) continue;
+      const tag = document.createElement('em');
+      tag.className = cls;
+      tag.textContent = value;
+      cell.append(tag);
     }
-
-    static generateSuggestionForBlackAdvantage() {
-        const suggestions = ['...e5', ...'...Nc6', '...d5', '...Bg4'];
-        return suggestions[Math.floor(Math.random() * suggestions.length)];
-    }
-
-    static generateSuggestionForEqualPosition() {
-        const suggestions = ['e4', 'd4', 'Nf3', 'Bb5+'];
-        return suggestions[Math.floor(Math.random() * suggestions.length)];
-    }
-
-    static getBestMoveForScore(score) {
-        if (Math.abs(score) > 100) return score > 0 ? 'e4' : 'd6';
-        return 'Nf3'; // Default development move
-    }
+    frag.append(cell);
+  }
+  $('board').replaceChildren(frag);
+  $('turn').textContent = posStatus(board);
+  $('top').textContent = flipped ? game.White : game.Black;
+  $('bottom').textContent = flipped ? game.Black : game.White;
+  $('top-dot').style.background = flipped ? 'white' : 'black';
+  $('bottom-dot').style.background = flipped ? 'black' : 'white';
+  $('balance').parentNode.style.flexDirection = flipped ? 'column' : 'column-reverse';
+}
+function posStatus(board) {
+  return current().score?.end || (board.turn() === 'w' ? 'White' : 'Black') + ' to move';
+}
+function draw() {
+  drawBoard();
+  $('reset').disabled = !branch.length;
+  $('prev').disabled = !branch.length && !cursor;
+  $('next').disabled = cursor === positions.length-1;
+  $('title').textContent = branch.length ? 'Explore line' : 'Game review';
+  $('counter').textContent = (branch.length ? 'Variation +' + branch.length + ' · ' : '') + cursor + ' / ' + (positions.length-1);
+  const el = positions[cursor].btn;
+  const list = $('moves');
+  if (el) {
+    const dy = el.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (dy < 0 || dy+el.offsetHeight > list.clientHeight) list.scrollTop += dy-list.clientHeight/2;
+  } else list.scrollTop = 0;
+  paintChart();
+  showAnalysis();
 }
 
-
-// ============================================
-// CHESS.COM API INTEGRATION CLASS
-// ============================================
-
-class ChessComAPI {
-    constructor() {
-        this.baseUrl = CONFIG.CHESS_COM_API.BASE_URL;
-        this.token = null;  // Store OAuth2 token if implementing full auth
-    }
-
-    /**
-     * Fetch game data from Chess.com API
-     */
-    async getGame(gameId) {
-        try {
-            const url = `${this.baseUrl}/game/${gameId}`;
-            console.log(`Fetching game: ${url}`);
-            
-            // Note: This requires proper authentication for private games
-            // Use fetch with appropriate headers and token
-            
-            const response = await fetch(url, {
-                mode: 'cors',
-                credentials: 'omit'  // Adjust based on auth strategy
-            });
-
-            if (!response.ok) {
-                throw new Error(`API error: ${response.status}`);
-            }
-
-            return await response.json();
-        } catch (error) {
-            console.error('Error fetching game:', error);
-            throw error;
-        }
-    }
-
-    /**
-     * Get PGN file for a game (requires authentication)
-     */
-    async getPGN(gameId) {
-        try {
-            const url = `${this.baseUrl}/pgn/${gameId}`;
-            
-            // This endpoint typically requires OAuth2 token
-            if (!this.token && CONFIG.CHESS_COM_API.USE_SERVER === false) {
-                throw new Error('PGN download requires authentication. ' + 
-                               'Use server backend or implement OAuth2.');
-            }
-
-            const response = await fetch(url);
-            
-            if (!response.ok) {
-                throw new Error(`Failed to get PGN: ${response.status}`);
-            }
-
-            return await response.text();
-        } catch (error) {
-            console.error('Error fetching PGN:', error);
-            throw error;
-        }
-    }
-
-    /**
-     * Authenticate with Chess.com API
-     */
-    async authenticate(code, clientId, redirectUri) {
-        try {
-            const response = await fetch(
-                'https://www.chess.com/api/auth/authorize',
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: new URLSearchParams({
-                        code, clientId, redirectUri, clientSecret: '' // Would need to store securely
-                    })
-                }
-            );
-
-            const data = await response.json();
-            this.token = data.access_token;
-            
-            console.log('Authentication successful');
-            return true;
-        } catch (error) {
-            console.error('Authentication error:', error);
-            throw error;
-        }
-    }
-
-    /**
-     * Get player info
-     */
-    async getPlayer(username) {
-        const response = await fetch(`${this.baseUrl}/player/username/${username}`);
-        
-        if (!response.ok) {
-            throw new Error(`Failed to get player: ${response.status}`);
-        }
-
-        return await response.json();
-    }
+function scoreText(s) {
+  if (!s) return '…';
+  if (s.mate === 0) return s.cp > 0 ? '1–0' : '0–1';
+  if (s.mate != null) return (s.mate > 0 ? '+' : '−') + 'M' + Math.abs(s.mate);
+  return (s.cp > 0 ? '+' : '') + (s.cp/100).toFixed(2);
 }
-
-
-// ============================================
-// MAIN APPLICATION CONTROLLER
-// ============================================
-
-class ChessReviewApp {
-    constructor() {
-        this.game = new ChessGame();
-        this.engine = null;  // Will be initialized when ready
-        
-        // DOM elements (will be accessed after mount)
-        this.els = {};
-        
-        // State
-        this.isPlaying = false;
-        this.isAnalyzing = false;
-
-        console.log('Chess Review App initialized');
-    }
-
-    /**
-     * Mount the application to DOM
-     */
-    async mount() {
-        // Get all elements with # prefix from HTML and cache them
-        const appRoot = document.getElementById('app');
-        
-        // Initialize engine (will show loading overlay)
-        this.engine = await StockfishEngine.init();
-
-        // Setup board using chessboard.js
-        const config = {
-            draggable: true,
-            position: 'start',
-            pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
-        };
-
-        this.board = Chessboard('#chessboard', config);
-
-        // Cache DOM elements
-        this.cacheElements();
-
-        // Show/hide advanced options based on config
-        if (CONFIG.UI.HIDE_ADVANCED_OPTIONS_ON_LOAD) {
-            document.querySelector('.advanced-controls').classList.add('hidden');
-        }
-
-        console.log('Chess Review App mounted successfully');
-    }
-
-    /**
-     * Cache DOM elements for easy access
-     */
-    cacheElements() {
-        const selectors = [
-            'game-status', 'fen-display', 
-            'evaluation-panel', 'score-gauge',
-            'engine-suggestion', 'best-move',
-            'loading-overlay', 'loading-text',
-            'white-player', 'black-player',
-            'moves-list'
-        ];
-
-        for (const selector of selectors) {
-            const el = document.getElementById(selector);
-            if (el) this.els[selector] = el;
-        }
-
-        // Also cache by class and partial ID matching
-        this.els['chessboard'] = document.querySelector('.left-panel #chessboard');
-    }
-
-    /**
-     * Load a game from Chess.com by game ID
-     */
-    async loadGame(gameId) {
-        if (!gameId || gameId.trim() === '') {
-            alert('Please enter a valid Chess.com game ID');
-            return;
-        }
-
-        try {
-            // Show loading overlay
-            this.showLoading(`Loading game ${gameId}...`);
-
-            const api = new ChessComAPI();
-            
-            // In production, would call api.getGame(gameId)
-            // For now, simulate with mock data or load from PGN
-            
-            console.log(`Processing game ID: ${gameId}`);
-            
-            this.hideLoading();
-            
-            // Reset and reload game (would need actual API integration)
-            this.game.reset();
-            await this.analyzePosition();
-
-        } catch (error) {
-            console.error('Error loading game:', error);
-            alert(`Failed to load game: ${error.message}`);
-            
-            this.hideLoading();
-        }
-    }
-
-    /**
-     * Load PGN from file input
-     */
-    async loadPGNFromFile(inputElement) {
-        const file = inputElement.files[0];
-        
-        if (!file) return;
-
-        try {
-            // Show loading overlay
-            this.showLoading('Parsing PGN and analyzing...');
-
-            const text = await new Promise(resolve => 
-                resolve(file.text())  // FileReader would be used in production
-            );
-
-            // Parse moves from PGN (simplified - full parser would handle all formats)
-            const moves = text.split('\n')
-                .filter(line => line.trim().match(/^[1-9]\./))  // Only numbered moves
-                .map(line => {
-                    const match = line.match(/\d+\.\s*(.*)/);
-                    return match ? match[1].trim() : '';
-                })
-                .filter(move => move !== '');
-
-            console.log(`Found ${moves.length} moves in PGN`);
-
-            // Apply moves to game
-            for (let move of moves) {
-                this.game.makeMove(move);
-            }
-
-            this.hideLoading();
-            
-            // Analyze current position
-            await this.analyzePosition();
-
-        } catch (error) {
-            console.error('Error loading PGN:', error);
-            alert(`Failed to load PGN: ${error.message}`);
-            
-            this.hideLoading();
-        }
-    }
-
-    /**
-     * Analyze current position with engine
-     */
-    async analyzePosition() {
-        if (this.isAnalyzing) return;  // Prevent concurrent analysis
-        
-        this.isAnalyzing = true;
-
-        try {
-            const fen = this.game.getFen();
-            
-            console.log(`Analyzing: ${fen}`);
-
-            // Run engine analysis
-            const result = await this.engine.go(CONFIG.ENGINE.DEFAULT_DEPTH);
-
-            // Update UI with results
-            this.updateEvaluationPanel(result, fen);
-
-        } catch (error) {
-            console.error('Analysis failed:', error);
-            alert(`Analysis error: ${error.message}`);
-            
-        } finally {
-            this.isAnalyzing = false;
-        }
-    }
-
-    /**
-     * Update evaluation panel with analysis results
-     */
-    updateEvaluationPanel(result, fen) {
-        // This would be implemented based on UI framework (Vue/React or vanilla JS)
-        
-        console.log(`Updated evaluation: ${result.score / 100:+} pawns`);
-
-        // Example: Update DOM elements (vanilla JS implementation)
-        if (this.els['score-gauge']) {
-            const scoreCpn = Math.round(result.score);
-            
-            let scoreText = '';
-            let colorClass = '';
-            
-            if (Math.abs(scoreCpn) < 50) {
-                scoreText = '≈ Draw';
-                colorClass = 'neutral';
-            } else if (scoreCpn > 0) {
-                scoreText = `+${scoreCpn} cp (White)`;
-                colorClass = 'white-advantage';
-            } else {
-                scoreText = `${scoreCpn} cp (Black)`;
-                colorClass = 'black-advantage';
-            }
-
-            this.els['score-gauge'].innerHTML = 
-                `<span class="${colorClass}">${scoreText}</span>`;
-        }
-
-        // Update best move suggestion
-        if (result.bestMove && this.els['best-move']) {
-            const suggestionBox = document.querySelector('.engine-suggestion');
-            if (suggestionBox) suggestionBox.classList.remove('hidden');
-            
-            this.els['best-move'].textContent = result.bestMove;
-        }
-
-        // Update principal variation display
-        if (result.pv && this.els['pv-display']) {
-            const pvDisplay = document.querySelector('.pv-box');
-            if (pvDisplay) pvDisplay.classList.remove('hidden');
-            
-            this.els['principal-variation'].textContent = result.pv;
-        }
-
-        // Update status bar
-        if (this.els['game-status']) {
-            this.els['game-status'].textContent = 
-                `Engine Analysis Complete | Depth ${result.depth}`;
-        }
-    }
-
-    /**
-     * Show loading overlay
-     */
-    showLoading(message) {
-        const overlay = document.getElementById('loading-overlay');
-        if (overlay && message) {
-            this.els['loading-text'].textContent = message;
-            overlay.classList.remove('hidden');
-        }
-        
-        // Update progress bar
-        const progressBar = document.getElementById('analysis-progress');
-        if (progressBar) progressBar.classList.remove('hidden');
-    }
-
-    /**
-     * Hide loading overlay
-     */
-    hideLoading() {
-        const overlay = document.getElementById('loading-overlay');
-        if (overlay) overlay.classList.add('hidden');
-        
-        const progressBar = document.getElementById('analysis-progress');
-        if (progressBar) progressBar.classList.add('hidden');
-    }
-
-    /**
-     * Update analysis depth setting
-     */
-    updateDepth(depthValue) {
-        CONFIG.ENGINE.DEFAULT_DEPTH = parseInt(depthValue);
-        this.els['depth-value'].textContent = depthValue;
-    }
-
-    /**
-     * Undo last move
-     */
-    undoMove() {
-        if (this.game.undoMove()) {
-            // Re-analyze position after undo
-            this.analyzePosition();
-        }
-    }
-
-    /**
-     * Reset game to starting position
-     */
-    resetGame() {
-        this.game.reset();
-        
-        // Clear move list display
-        const movesList = document.getElementById('moves-list');
-        if (movesList) movesList.textContent = '';
-
-        // Update board position
-        this.board.position('start');
-
-        console.log('Game reset to starting position');
-    }
+function paintChart() {
+  let mistakes = 0;
+  for (const [i,p] of positions.entries()) {
+    const s = p.score, prev = positions[i-1]?.score;
+    const v = s ? 49*Math.tanh(s.cp/400) : 0;
+    p.bar.classList.toggle('current',cursor === i);
+    p.bar.title = (p.label || 'Start') + '   ' + scoreText(s);
+    p.bar.setAttribute('aria-label',p.bar.title);
+    const style = p.bar.firstChild.style;
+    style.bottom = (50+Math.min(v,0)) + '%';
+    style.height = s ? Math.max(2,Math.abs(v))+'%' : '0';
+    style.background = v >= 0 ? '#dce8de' : '#728e95';
+    if (!i) continue;
+    p.btn.classList.toggle('current',cursor===i);
+    const loss = prev && s && prev.best !== p.move.lan
+      ? (Math.tanh(prev.cp/600) - Math.tanh(s.cp/600)) * (p.move.color === 'w' ? 1 : -1) : 0;
+    p.mistake = loss >= .25;
+    if (p.mistake) mistakes++;
+    p.mark.className = loss >= .5 ? 'bad' : p.mistake ? 'miss' : '';
+    p.mark.textContent = (loss >= .5 ? '?? ' : p.mistake ? '? ' : '') + scoreText(s);
+    if (p.mistake) style.background = loss >= .5 ? 'var(--red)' : 'var(--gold)';
+  }
+  $('critical').disabled = !mistakes;
+  $('critical').textContent = mistakes ? 'Next mistake ('+ mistakes +') ↗' : 'Next mistake ↗';
+  $('progress').max = positions.length;
+  $('progress').value = positions.filter(p => p.score).length;
 }
-
-
-// ============================================
-// INITIALIZE APPLICATION WHEN DOM IS READY
-// ============================================
-
-let app;
-
-document.addEventListener('DOMContentLoaded', async () => {
+function san(fen, moves) {
+  const board = new Chess(fen);
+  const line = [];
+  for (const uci of moves) {
     try {
-        app = new ChessReviewApp();
-        await app.mount();
-        
-        console.log('Chess Review App initialized and mounted');
-    } catch (error) {
-        console.error('Failed to initialize Chess Review App:', error);
-        // Show error message in UI
-        document.querySelector('.main-header h1').textContent = 
-            'Error: Could not load the application';
+      line.push(board.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]}).san);
+    } catch { break; }
+  }
+  return line.join(' ');
+}
+
+let failure;
+function showAnalysis() {
+  const pos = current();
+  const s = pos.score || (busy === pos ? partial : null);
+  $('score').textContent = scoreText(s);
+  $('balance').style.height = (50+49*Math.tanh((s?.cp || 0)/400))+'%';
+  $('status').textContent = failure || (paused ? 'Paused' : busy ? 'Analyzing…' :
+    positions.every(p => p.score) && pos.score ? 'Complete' : 'Preparing…') + (s?.depth ? ' · Depth '+s.depth : '');
+  $('pause').textContent = failure ? 'Retry' : paused ? 'Resume' : 'Pause';
+  $('pause').disabled = !paused && !busy && positions.every(p=>p.score) && !!pos.score;
+  $('suggestion').textContent = s?.end || (s?.best ? 'Best move   ' + san(pos.fen,[s.best]) : 'Waiting for evaluation');
+  $('line').textContent = s?.pv ? san(pos.fen,s.pv) : '';
+  const prev = positions[cursor-1];
+  $('tip').textContent = branch.length ? 'Exploring a variation. Use Return to resume the game.' :
+    pos.mistake && prev?.score?.best ? 'Instead of ' + pos.move.san + ', Stockfish preferred ' + san(prev.fen,[prev.score.best]) + '.' :
+    'Use ← and → to replay. Select two squares to explore a line.';
+}
+async function restart(clear = false) {
+  const id = ++generation;
+  engine?.stop();
+  busy = partial = failure = null;
+  paused = false;
+  if (clear) {
+    for (const p of [...positions, ...branch]) if (!p.score?.end) delete p.score;
+    paintChart();
+  }
+  showAnalysis();
+  try {
+    engine = new Engine();
+    await engine.start();
+    while (id === generation) {
+      // Prioritize the selected position and its predecessor over the remaining scan.
+      const pos = [current(), positions[cursor-1], ...positions].find(p=>p && !p.score);
+      if (!pos) break;
+      busy = pos;
+      partial = null;
+      showAnalysis();
+      const result = await engine.search(pos, Number($('depth').value), info => {
+        partial = info;
+        if (current() === pos) showAnalysis();
+      });
+      if (id !== generation) return;
+      pos.score = result;
+      paintChart();
     }
+  } catch (e) {
+    if (id !== generation) return;
+    failure = e.message;
+    paused = true;
+  } finally {
+    if (id === generation) {
+      engine?.stop();
+      busy = partial = null;
+      showAnalysis();
+    }
+  }
+}
+
+$('start').onclick = () => go(0);
+$('prev').onclick = back;
+$('next').onclick = () => go(cursor+1);
+$('end').onclick = () => go(positions.length-1);
+$('reset').onclick = () => go(cursor);
+$('flip').onclick = () => { flipped = !flipped; drawBoard(); };
+$('critical').onclick = () => {
+  const i = positions.findIndex((p,i) => i>cursor && p.mistake);
+  go(i<0 ? positions.findIndex(p=>p.mistake) : i);
+};
+$('depth').onchange = () => restart(true);
+$('pause').onclick = () => {
+  if (paused) return restart();
+  generation++;
+  engine?.stop();
+  paused = true;
+  busy = partial = null;
+  showAnalysis();
+};
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.target.matches('input,select,textarea') || e.altKey || e.ctrlKey || e.metaKey) return;
+  const key = {ArrowLeft:'prev',ArrowRight:'next',Home:'start',End:'end',f:'flip'}[e.key];
+  if (typeof key === 'string') { e.preventDefault(); $(key).click(); }
 });
 
-
-// ============================================
-// GLOBAL FUNCTIONS FOR EVENT HANDLERS
-// ============================================
-
-/** Load a game from Chess.com API */
-async function loadGame() {
-    const gameIdInput = document.getElementById('game-id-input');
-    if (app) await app.loadGame(gameIdInput.value);
+let watching = false, lookupId = 0;
+$('date').max = $('date').value = month();
+function report(e) { $('error').textContent = e.message || String(e); }
+function openDialog(mode=false) {
+  ++lookupId;
+  watching = mode;
+  $('dialog-title').textContent = mode ? 'Watch finished games' : 'Import game';
+  $('manual').hidden = $('date-label').hidden = $('date').disabled = mode;
+  $('search').textContent = mode ? 'Start watching' : 'Find games';
+  $('hint').textContent = mode ? 'Open a background review when Chess.com shows a game result. Check the public archive every minute as a fallback. Refresh existing play tabs after installing.' :
+    'Choose a player and month, or open a PGN directly. The public archive can be delayed.';
+  $('error').textContent = '';
+  $('search').disabled = false;
+  $('watch-options').hidden = !mode || !activeUser;
+  if (mode && activeUser) $('user').value = activeUser;
+  if (!$('dialog').open) $('dialog').showModal();
 }
-
-/** Load PGN from file input */
-function loadPGNFromFile(inputElement) {
-    if (inputElement.files && inputElement.files.length > 0) {
-        const file = inputElement.files[0];
-        
-        // Use FileReader to read file content
-        const reader = new FileReader();
-        
-        reader.onload = async function(e) {
-            try {
-                await app.loadPGNFromFile({ files: [file] });  // Mock object
-            } catch (error) {
-                alert(`Error loading PGN: ${error.message}`);
-            }
-        };
-        
-        reader.readAsText(file);
+$('import').onclick = () => openDialog();
+$('close').onclick = () => $('dialog').close();
+$('dialog').onclose = () => { ++lookupId; };
+function imported(pgn, source, black) {
+  try {
+    load(pgn, source, black);
+    if (archiveID) {
+      history.replaceState(null,'','index.html');
+      archiveID = null;
     }
+    $('dialog').close();
+    $('pgn').value = '';
+  } catch(e) { report(e); }
 }
-
-/** Update analysis depth from slider */
-function updateDepth(value) {
-    if (app) app.updateDepth(value);
+function showGames(games, user) {
+  const list = $('list');
+  list.replaceChildren();
+  if (!games.length) {
+    list.textContent = 'No finished standard games found. Choose another month or import a PGN.';
+    return;
+  }
+  const filter = document.createElement('input');
+  filter.placeholder = 'Filter by opponent, game ID or game URL';
+  filter.setAttribute('aria-label', filter.placeholder);
+  const rows = document.createElement('div');
+  rows.style.display = 'grid';
+  filter.oninput = () => {
+    const q = filter.value.trim().toLowerCase().replace(/^https?:.*\/(\d+)\/?(?:[?#].*)?$/, '$1');
+    const matches = games.filter(g => (g.white+' '+g.black+' '+g.id).toLowerCase().includes(q));
+    rows.replaceChildren(...matches.slice(0,100).map(g => {
+      const when = new Date(g.end*1000).toLocaleString();
+      const pair = g.white+' vs '+g.black;
+      return button(pair+' · '+when, () => imported(g.pgn,'Chess.com · '+g.id, g.black.toLowerCase() === user));
+    }));
+    if (!matches.length) rows.textContent = 'No match in this archive.';
+    if (matches.length > 100) rows.append('Showing the newest 100 matches. Filter to narrow the list.');
+  };
+  list.append(filter,rows);
+  filter.oninput();
 }
+$('lookup').onsubmit = async e => {
+  e.preventDefault();
+  const id = ++lookupId;
+  $('error').textContent = '';
+  $('search').disabled = true;
+  try {
+    const user = username($('user').value);
+    if (watching) {
+      const reply = await chrome.runtime.sendMessage({type:'watch',user});
+      if (reply.error) throw Error(reply.error);
+      if (id === lookupId) {
+        await sync();
+        const {recent} = await chrome.storage.local.get('recent');
+        if (recent?.length) {
+          openDialog(false);
+          $('hint').textContent = 'Watching ' + user + '. Choose a recent game to review now or close this window.';
+          showGames(recent,user);
+        } else $('dialog').close();
+      }
+    } else {
+      $('list').textContent = 'Fetching finished games…';
+      const games = await gamesFor(user,$('date').value);
+      if (id === lookupId) showGames(games,user);
+    }
+  } catch(e) {
+    if (id === lookupId) { $('list').replaceChildren(); report(e); }
+  } finally { if (id === lookupId) $('search').disabled = false; }
+};
+$('paste').onclick = () => imported($('pgn').value,'Pasted PGN');
+$('file-btn').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  try {
+    if (file.size > 500000) throw Error('Select one game under 500 KB.');
+    imported(await file.text(),file.name);
+  } catch(e) { report(e); }
+  $('file').value = '';
+};
+let activeUser;
+async function sync() {
+  const {watch, recent} = await chrome.storage.local.get(['watch','recent']);
+  if (!$('user').value || $('user').value === activeUser) $('user').value = watch?.user || '';
+  activeUser = watch?.user;
+  $('watch').textContent = watch ? '● Watching ' + watch.user : 'Watch games';
+  $('sync').textContent = watch ? watch.error ? watch.error+' Retrying in 5 min.' :
+    'Checked ' + new Date(watch.checked).toLocaleTimeString() : '';
+  if (!$('dialog').open || watching) {
+    $('list').replaceChildren();
+    if (recent?.length) showGames(recent, activeUser);
+  }
+  return recent?.find(g => g.id === archiveID);
+}
+function acknowledge() {
+  if (archiveID && document.visibilityState === 'visible')
+    chrome.runtime.sendMessage({type:'seen',id:archiveID}).catch(report);
+}
+async function boot() {
+  if (extension) {
+    $('watch').hidden = false;
+    $('watch').onclick = () => openDialog(true);
+    $('stop').onclick = async () => {
+      try {
+        const reply = await chrome.runtime.sendMessage({type:'stop'});
+        if (reply.error) throw Error(reply.error);
+        $('dialog').close();
+      } catch(e) { report(e); }
+    };
+    chrome.storage.onChanged.addListener(() => sync());
+    const game = await sync();
+    if (game) {
+      load(game.pgn,'Chess.com · '+game.id,game.black.toLowerCase() === activeUser);
+      document.addEventListener('visibilitychange',acknowledge);
+      acknowledge();
+      return;
+    }
+  }
+  const sample = await fetch('./assets/example-game.pgn');
+  if (!sample.ok) throw Error('Could not open the sample game.');
+  load(await sample.text(),'Sample · Opera Game, Paris 1858');
+  if (archiveID) { openDialog(); report(Error('Game expired from recent history. Find it by player and month.')); }
+}
+boot().catch(e => { openDialog(); report(e); });
