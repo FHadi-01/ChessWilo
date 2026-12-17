@@ -114,4 +114,10 @@ textarea{resize:vertical;margin-bottom:12px}
 .piece-grade-icon.bad{background:#df443e;color:#fff}
 #moves .inaccuracy,.inaccuracy{color:#e0bd3d!important}#moves .mistake,.mistake{color:#ed9943!important}
 #moves .excellent,.excellent{color:#82c05b!important}#moves .best,.best{color:#91cc55!important}
+/* Chess.com-style selection and legal destination markers. */
+.square.selected{outline:2px solid #f7f8f5!important;outline-offset:-2px;background-color:#d4dde2!important;box-shadow:inset 0 0 0 999px #e4eaee75!important;filter:brightness(1.08)}
+.square.target:after{left:50%;top:50%;transform:translate(-50%,-50%);width:22%;min-width:12px;aspect-ratio:1;background:#e2e5e9dc;border:1px solid #4a525b88;border-radius:50%;box-shadow:0 1px 4px #0008}
+.square.target-capture:after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:84%;aspect-ratio:1;border:5px solid #e2e5e9b8;border-radius:50%;box-shadow:0 1px 4px #0008}
+.piece-grade-icon{width:34%;max-width:32px;min-width:24px;font-size:clamp(12px,1.65vw,17px);border-width:2px}
+#moves .move-grade{min-width:20px;height:18px;display:inline-flex;align-items:center;justify-content:center;padding:1px 4px;border-radius:10px;background:#1119}
 
