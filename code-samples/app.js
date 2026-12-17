@@ -428,7 +428,10 @@ document.addEventListener('keydown', e => {
 
 let watching = false, lookupId = 0;
 $('date').max = $('date').value = month();
-function report(e) { $('error').textContent = e.message || String(e); }
+function report(e) {
+  console.error('[Chess Reviewer]', e?.stack || e);
+  $('error').textContent = e?.message || String(e);
+}
 function openDialog(mode=false) {
   ++lookupId;
   watching = mode;
