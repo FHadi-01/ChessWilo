@@ -2,6 +2,12 @@
 
 Notable user-facing changes are recorded here. This changelog does not imply that a version has been published to the Chrome Web Store.
 
+## 1.2.1
+
+- Start local analysis directly from the visible move list on a Chess.com analysis page, including games not found in the public archive.
+- Use PGN opening and variation tags when available, and recognize more common opening lines when tags are missing.
+- Make top-three move arrows more transparent in both the reviewer and Chess.com overlay.
+
 ## 1.2.0 - 2026-12-17
 
 - Show move-quality badges on the review board for recorded moves and explored variations.
