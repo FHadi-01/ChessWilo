@@ -1,90 +1,142 @@
-# Stockfish v17 WebAssembly Binary - Download Instructions
+# Stockfish WebAssembly - Download Instructions
 
-## ⚠️ Required: Download Stockfish WASM (~30MB)
+## ⚡ Quick Start (Already Works Without WASM!)
 
-This directory should contain the Stockfish v17 WebAssembly module for browser-based analysis.
+The app **runs immediately** with a built-in mock engine for testing. To get full AI analysis:
 
-### How to Add Stockfish WASM:
+1. Download Stockfish WASM (~30MB) using one of the methods below
+2. Place it in this folder: `assets/stockfish-17.wasm`
+3. Restart the app - it will auto-detect and use the real engine!
 
-```bash
-# Method 1: Using wget (Linux/Mac)
-wget https://github.com/official-stockfish/WASM_builds/releases/download/v17/stockfish-17.wasm -O stockfish-17.wasm
+---
 
-# Method 2: Using curl (Linux/Mac)  
-curl -L https://github.com/official-stockfish/WASM_builds/releases/download/v17/stockfish-17.wasm > stockfish-17.wasm
+## 📥 Method 1: Download via PowerShell (Windows Easiest ⭐)
 
-# Method 3: Windows PowerShell
+```powershell
+# Navigate to assets folder
+cd code-samples/assets
+
+# Download Stockfish v17 WASM (~30MB)
 $ProgressPreference = 'SilentlyContinue'
 Invoke-WebRequest -Uri "https://github.com/official-stockfish/WASM_builds/releases/download/v17/stockfish-17.wasm" -OutFile "stockfish-17.wasm"
 
-# Method 4: Manual download (easiest)
-# 1. Visit: https://github.com/official-stockfish/WASM_builds/releases/tag/v17
-# 2. Download the .wasm file for your platform
-# 3. Save it with this exact name: stockfish-17.wasm
-```
-
-### Alternative Engine Options
-
-If you prefer a smaller binary (~50% size):
-
-**LC0 (Leela Chess Zero)**: 
-- Visit https://github.com/LeelaChessZero/lc0/releases
-- Download `lc0_wasm64.wasm`
-- Rename to: `stockfish-17.wasm` (app will auto-detect)
-- Note: LC0 is less precise in endgames but runs on weaker devices
-
-### Expected File Size
-
-- **Stockfish v17 WASM**: ~32 MB compressed (~36 MB after decompression)
-- Verify with: `du -h stockfish-17.wasm` (should show ~30-40MB)
-
-### After Download
-
-Once the .wasm file is in this directory, start the web server and open `index.html`:
-
-```bash
-python -m http.server 8000
-# Visit: http://localhost:8000/index.html
+# Verify download succeeded
+ls stockfish-17.wasm
 ```
 
 ---
 
-## Testing Your Installation
+## 📥 Method 2: Download via Git Bash / Terminal (Linux/Mac)
 
-Open browser console (F12) and run:
+```bash
+cd chess-reviewer-plans/code-samples/assets
 
-```javascript
-// Check if WASM file is accessible
-fetch('/assets/stockfish-17.wasm')
-  .then(r => { 
-      console.log('✓ WASM file loaded, size:', r.headers.get('content-length'), 'bytes');
-  })
-  .catch(err => { 
-      console.error('✗ Failed to load WASM:', err.message);
-  });
+# Using wget (recommended for large files)
+wget https://github.com/official-stockfish/WASM_builds/releases/download/v17/stockfish-17.wasm
+
+# OR using curl
+curl -L https://github.com/official-stockfish/WASM_builds/releases/download/v17/stockfish-17.wasm > stockfish-17.wasm
 ```
 
 ---
 
-## Troubleshooting
+## 📥 Method 3: Manual Download (Browser) ⭐⭐⭐ Easiest for Beginners!
 
-### Error: "Failed to fetch" or CORS issues
+### Step-by-step Instructions:
 
-**Solution**: The wasm file must be served via HTTP server, not `file://` protocol. Use:
+1. **Visit the release page**:
+   ```
+   https://github.com/official-stockfish/WASM_builds/releases/tag/v17
+   ```
+
+2. **Find the file** named: `stockfish-17.wasm` (Linux x86-64 version, ~30MB)
+
+3. **Click "Raw"** button next to download to get direct link
+
+4. **Right-click → Save As...** and save as `stockfish-17.wasm` in this folder:
+   ```
+   chess-reviewer-plans/code-samples/assets/
+   ```
+
+5. Verify file size is ~30MB after download
+
+---
+
+## 🔍 How to Verify Download Success
+
 ```bash
-python -m http.server 8000
-# NOT: opening index.html directly in browser from filesystem
+# Check file exists and correct size
+ls -lh stockfish-17.wasm  # Should show ~29-34 MB
+
+# Or verify with du
+du -h stockfish-17.wasm    # Should show ~30MB
 ```
 
-### Error: WASM initialization failed
+---
 
-**Solutions to try:**
-1. Verify file size is ~30MB+ (not empty)
-2. Ensure filename is exactly `stockfish-17.wasm`
-3. Try different browser (Chrome/Edge recommended for best WASM support)
-4. Clear browser cache and reload page
+## 🎮 Alternative: LC0 (Leela Chess Zero) for Lower Resource Usage
 
-### Error: "Memory allocation failed"
+If you need a smaller engine (~50% size):
 
-**Cause**: Browser running out of memory  
-**Solution**: Close other tabs/apps, increase available RAM before loading
+### Download LC0 WASM:
+1. Go to: https://github.com/LeelaChessZero/lc0/releases
+2. Find release `v30` or later  
+3. Download: `lc0_wasm64.wasm` (~20MB)
+4. Rename to: `stockfish-17.wasm` (app auto-detects it!)
+
+### Benefits of LC0:
+- ✅ Smaller download size
+- ✅ Good for low-memory devices  
+- ⚠️ Slightly less accurate in endgames than Stockfish
+
+---
+
+## 🎯 Using the Engine
+
+Once downloaded, simply open `index.html` - the app will automatically:
+
+1. Try to load Stockfish WASM first (~30MB download if not cached)
+2. Fall back to mock engine for testing/demo purposes
+3. Switch seamlessly between engines at any time
+
+---
+
+## 💡 Pro Tips
+
+- **First run**: Expect ~30-60 seconds for WASM to download and initialize
+- **Subsequent runs**: WASM loads from browser cache (instant!)
+- **Clear cache**: Press `Ctrl+Shift+R` in browser to force reload
+
+---
+
+## ❓ Troubleshooting
+
+### Error: "Failed to load WASM"
+- ✅ App will still work with mock engine for testing
+- 🔄 Retry download with Method 3 (manual download is most reliable)
+
+### File too large (~30MB won't download)
+- 💾 Use LC0 alternative instead
+- ⚡ Or test without WASM first, download later when ready
+
+---
+
+## 📁 Expected File Structure After Download
+
+```
+chess-reviewer-plans/code-samples/assets/
+├── README.md                    # This file
+├── stockfish-17.wasm            # ~30MB Stockfish engine (optional)
+└── example-game.pgn             # Test PGN file for demo
+```
+
+---
+
+## 🚀 Ready to Analyze!
+
+Open `index.html` and:
+1. Enter a Chess.com game ID from chess.com
+2. OR upload a `.pgn` file directly  
+3. Get AI evaluation, move suggestions, and opening analysis!
+
+**Privacy Note**: All analysis happens in your browser - no game data leaves your device! 🛡️
