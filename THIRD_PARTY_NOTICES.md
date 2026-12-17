@@ -10,5 +10,5 @@ Chess Reviewer bundles the following third-party components. Their copyright and
 
 The Stockfish WebAssembly file included here has SHA-256 `a8fbc05ec6920b56d7485826dcb02c5ffd2826bcbf751cf973046f237a9096f1`.
 
-See [`code-samples/assets/README.md`](code-samples/assets/README.md) for more detail about the bundled files. Chess Reviewer's original code does not yet have a project-level license; a license must be selected before public distribution.
+See [`code-samples/assets/README.md`](code-samples/assets/README.md) for more detail about the bundled files. The repository-level [MIT License](LICENSE) applies to Chess Reviewer's original code only. Bundled third-party components remain under the separate licenses listed above.
 
