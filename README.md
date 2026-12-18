@@ -1,6 +1,6 @@
 # ChessWilo
 
-[Open the ChessWilo web app](https://code-samples-omega.vercel.app)
+[Open the ChessWilo web app](https://chesswilo-d7wb1cqwf-h-83e9.vercel.app)
 
 ChessWilo is a Chrome extension and browser-based chess game reviewer. It analyzes completed standard games with Stockfish 18 Lite locally, so board analysis does not require a remote engine service.
 
