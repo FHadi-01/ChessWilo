@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#302e2b">
 <title>ChessWilo · Game review</title>
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="css/styles.css?v=1.2.8">
-<script type="module" src="app.js?v=1.2.8"></script>
+<link rel="stylesheet" href="css/styles.css?v=1.2.9">
+<script type="module" src="app.js?v=1.2.9"></script>
 </head>
 <body>
 <header><div class="brand"><img src="icon.png" alt="">ChessWilo</div>
@@ -17,7 +17,11 @@
 <section class="play">
   <div class="player"><i id="top-dot"></i><a id="top" target="_blank" rel="noopener noreferrer"><img id="top-photo" alt=""></a><span id="result"></span></div>
   <div class="layout">
-    <div class="meter" tabindex="0" role="img" aria-labelledby="eval-detail"><div id="balance"></div><span id="eval-detail">Waiting for evaluation</span></div>
+    <div id="meter" class="meter" tabindex="0" role="img" aria-label="Waiting for evaluation">
+      <div id="balance"></div>
+      <span id="eval-short" aria-hidden="true"></span>
+      <span id="eval-detail" aria-hidden="true"></span>
+    </div>
     <div class="board-wrap"><svg id="arrows" aria-hidden="true"></svg><div id="board" aria-label="Review board"></div></div>
   </div>
   <div class="player"><i id="bottom-dot"></i><a id="bottom" target="_blank" rel="noopener noreferrer"><img id="bottom-photo" alt=""></a><span id="turn"></span></div>

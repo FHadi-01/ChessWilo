@@ -24,8 +24,13 @@ main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(360px,1fr);gap:cl
 .player i{width:12px;height:12px;border-radius:3px;border:1px solid #ffffff40;flex:none}
 .player span,.row button:last-child{margin-left:auto;white-space:nowrap}
 .layout{display:flex;gap:10px}
-.meter{background:#4b4843;position:relative;flex:0 0 13px;border-radius:4px;display:flex;flex-direction:column-reverse;cursor:help}
-#balance{border-radius:inherit;height:50%;background:#f4f1e8;transition:height .18s}
+.meter{position:relative;flex:0 0 clamp(29px,3.6dvh,40px);background:#454441;border-radius:3px;cursor:default;user-select:none;font-variant-numeric:tabular-nums}
+#balance{position:absolute;inset:auto 0 0;height:50%;background:#fff;border-radius:0 0 3px 3px;transition:height .18s}
+.meter.flipped #balance{top:0;bottom:auto;border-radius:3px 3px 0 0}
+#eval-short{position:absolute;inset:auto 0 5px;text-align:center;font-size:11px;line-height:1.2;font-weight:650;color:#353432}
+.meter.black-leads #eval-short{color:#fff}
+.meter.flipped:not(.black-leads) #eval-short,.meter.black-leads:not(.flipped) #eval-short{top:5px;bottom:auto}
+@media(max-width:540px){.meter{flex-basis:26px}#eval-short{font-size:10px}}
 #board{flex:1;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:4px;overflow:hidden}
 .board-wrap{position:relative;flex:1;min-width:0}
 .board-wrap #board{width:100%}
@@ -178,8 +183,9 @@ textarea{resize:vertical;margin-bottom:12px;min-height:120px}
 .captures b{margin-left:3px;font-size:13px;font-weight:650;color:#e3e1db}
 .meter::before{content:"";position:absolute;inset:0 -5px}
 .meter:focus-visible{outline:2px solid var(--green);outline-offset:2px}
-#eval-detail{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);z-index:10;display:none;pointer-events:none;background:#191816;color:white;font-size:14px;font-weight:700;white-space:nowrap;padding:7px 11px;border-radius:5px;box-shadow:0 2px 10px #0005}
-.meter:is(:hover,:focus) #eval-detail{display:block}
+#eval-detail{position:absolute;left:50%;top:clamp(12px,var(--hover-y,50%),100% - 12px);transform:translate(-50%,-50%);z-index:10;display:none;pointer-events:none;background:#fff;color:#30302f;font:700 13px/22px system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 5px;border-radius:3px;box-shadow:0 1px 4px #0003}
+.meter.black-leads #eval-detail{background:#454441;color:white}
+.meter:is(:hover,:focus-visible) #eval-detail:not(:empty){display:block}
 @media(max-width:540px){
   .taken-group img{width:15px;height:15px}
   .taken-group img+img{margin-left:-8px}

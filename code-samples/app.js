@@ -404,7 +404,7 @@ function drawPlayers() {
   }
   $('top-dot').style.background = flipped ? 'white' : 'black';
   $('bottom-dot').style.background = flipped ? 'black' : 'white';
-  $('balance').parentNode.style.flexDirection = flipped ? 'column' : 'column-reverse';
+  $('meter').classList.toggle('flipped', flipped);
 }
 function renderArrow(svg,from,to,color='#f9bd2d') {
   if (!/^[a-h][1-8]$/.test(from) || !/^[a-h][1-8]$/.test(to) || from===to) return;
@@ -843,6 +843,29 @@ function san(fen, moves) {
 
 let failure, lastPanelPosition, lastPanelScore, lastPanelGrade, lastRetry, lastResult;
 let lastRefresh = 0;
+const meter = $('meter');
+function followEvaluation(event) {
+  const bounds = meter.getBoundingClientRect();
+  meter.style.setProperty('--hover-y', (event.clientY - bounds.top) + 'px');
+}
+meter.addEventListener('pointerenter', followEvaluation);
+meter.addEventListener('pointermove', followEvaluation);
+meter.addEventListener('pointerleave', () => meter.style.removeProperty('--hover-y'));
+
+function drawMeter(score) {
+  const ready = Number.isFinite(score?.cp);
+  const cp = ready ? score.cp : 0;
+  meter.setAttribute('aria-label', evaluationLabel(score));
+  meter.classList.toggle('black-leads', cp < 0);
+  $('balance').style.height = (50 + 49 * Math.tanh(cp / 400)) + '%';
+  $('eval-detail').textContent = ready ? scoreText(score) : '';
+  // The end label shows magnitude. The side of the bar supplies the color.
+  const short = !ready ? '' : score.mate === 0 ? scoreText(score) :
+    score.mate != null ? 'M' + Math.abs(score.mate) :
+    (Math.trunc(Math.abs(cp) / 10) / 10).toFixed(1);
+  $('eval-short').textContent = short;
+}
+
 function evaluationLabel(score) {
   if (!Number.isFinite(score?.cp)) return 'Waiting for evaluation';
   const side = score.cp > 0 ? 'White' : 'Black';
@@ -855,8 +878,7 @@ function showAnalysis() {
   const pos = current();
   const s = pos.score || (busy === pos ? partial : null);
   $('score').textContent = scoreText(s);
-  $('eval-detail').textContent = evaluationLabel(s);
-  $('balance').style.height = (50+49*Math.tanh((s?.cp || 0)/400))+'%';
+  drawMeter(s);
   $('status').textContent = failure || (paused ? 'Paused' : busy ? 'Analyzing.' :
     positions.every(p => p.score) && pos.score ? 'Complete' : 'Preparing.') + (s?.depth ? ' · Depth '+s.depth : '');
   $('pause').textContent = failure ? 'Retry' : paused ? 'Resume' : 'Pause';
