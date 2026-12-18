@@ -156,7 +156,7 @@ function load(pgn, source, black = false) {
   $('source').textContent = source;
   $('result').textContent = game.Result === '*' ? 'Study' : game.Result;
   $('title').textContent = 'Game review';
-  document.title = (game.White || 'White') + ' vs ' + (game.Black || 'Black') + ' · Chess Reviewer';
+  document.title = (game.White || 'White') + ' vs ' + (game.Black || 'Black') + ' · ChessWilo';
   $('moves').replaceChildren();
   $('plot').replaceChildren();
   for (const [i,p] of positions.entries()) {
@@ -165,9 +165,19 @@ function load(pgn, source, black = false) {
     p.bar = bar;
     $('plot').append(bar);
     if (!i) continue;
-    p.label = p.move.before.split(' ')[5] + (p.move.color === 'w' ? '. ' : '. ') + p.move.san;
-    p.btn = button(p.label, () => go(i));
-    if (i === 1 && p.move.color === 'b') p.btn.style.gridColumn = '2';
+    const number = p.move.before.split(' ')[5];
+    const white = p.move.color === 'w';
+    p.label = number + (white ? '. ' : '... ') + p.move.san;
+    if (white || i === 1) {
+      const marker = document.createElement('small');
+      marker.textContent = number + '.';
+      marker.setAttribute('aria-hidden','true');
+      $('moves').append(marker);
+    }
+    p.btn = button(p.move.san, () => go(i));
+    p.btn.style.gridColumn = white ? '2' : '3';
+    p.btn.setAttribute('aria-label', p.label);
+    if (Number(number) % 2 === 0) p.btn.classList.add('alternate');
     p.mark = document.createElement('span');
     p.btn.append(p.mark);
     $('moves').append(p.btn);
@@ -333,8 +343,10 @@ function drawPlayers() {
     let photo=$(id+'-photo');
     if(!photo){photo=document.createElement('img');photo.id=id+'-photo';photo.alt='';}
     const label=document.createElement('strong');
-    label.textContent=`${game[player]||player} (${game[player+'Elo']||'—'})`;
-    link.replaceChildren(photo,label);
+    label.textContent = game[player] || player;
+    const rating = document.createElement('small');
+    rating.textContent = '(' + (game[player+'Elo'] || '—') + ')';
+    link.replaceChildren(photo,label,rating);
     photo.src=game[player+'Photo']||'icon.png';
   }
   $('top-dot').style.background = flipped ? 'white' : 'black';
