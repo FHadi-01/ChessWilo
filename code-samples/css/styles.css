@@ -57,6 +57,7 @@ nav button:active:enabled,header button:active:enabled{transform:translateY(1px)
 .player #result,.player #turn{background:#252421;padding:5px 10px;border-radius:4px;font-weight:650;color:#eee}
 .board-only .play{justify-self:center}
 nav #autoplay,button.primary{background:linear-gradient(#91c655,#70a83c);color:#16220e;font-weight:800;box-shadow:inset 0 1px #ffffff30,0 2px #507e29}
+header #import,nav #autoplay{color:#fff}
 nav #autoplay:hover,button.primary:hover:enabled{background:#a0d466}
 .panel{padding:0 18px 16px;background:var(--card);border:1px solid #19181555;border-radius:8px;min-width:0;box-shadow:0 3px 8px #0002}
 h1,h2,p{margin:0}h1{font-size:21px;letter-spacing:-.5px}h2{font-size:16px}
