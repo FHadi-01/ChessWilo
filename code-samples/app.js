@@ -319,6 +319,7 @@ function drawBoard() {
     }
   }
   drawArrows();
+  drawUserAnnotations();
   $('turn').textContent = posStatus(board);
   for(const [id,color] of [['top',flipped?'w':'b'],['bottom',flipped?'b':'w']]) {
     const player=color==='w'?'White':'Black';
@@ -355,38 +356,74 @@ function drawArrows() {
   });
 }
 let moveAudioContext;
-function drawUserAnnotations(){
+function drawUserAnnotations(preview){
   const wrap=document.querySelector('.board-wrap');let svg=document.getElementById('user-arrows');
   if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='user-arrows';wrap.append(svg);}
   svg.replaceChildren();svg.setAttribute('viewBox','0 0 800 800');
-  for(const move of userArrows){const [from,to]=move.split(':');const pt=sq=>{const f='abcdefgh'.indexOf(sq[0]),r=Number(sq[1])-1;return [flipped?750-f*100:f*100+50,flipped?r*100+50:750-r*100];};
+  const arrows = preview ? new Set([...userArrows, preview]) : userArrows;
+  for(const move of arrows){const [from,to]=move.split(':');const pt=sq=>{const f='abcdefgh'.indexOf(sq[0]),r=Number(sq[1])-1;return [flipped?750-f*100:f*100+50,flipped?r*100+50:750-r*100];};
     const [x1,y1]=pt(from),[x2,y2]=pt(to),dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,nx=dx/len,ny=dy/len;
     const ns=svg.namespaceURI,line=document.createElementNS(ns,'path');line.setAttribute('d',`M ${x1} ${y1} L ${x2-nx*24} ${y2-ny*24}`);line.setAttribute('stroke','#f09a3e');line.setAttribute('stroke-width','14');line.setAttribute('stroke-linecap','round');line.setAttribute('opacity','.8');svg.append(line);
     const head=document.createElementNS(ns,'path');head.setAttribute('d',`M ${x2} ${y2} L ${x2-nx*34-ny*23} ${y2-ny*34+nx*23} L ${x2-nx*34+ny*23} ${y2-ny*34-nx*23} Z`);head.setAttribute('fill','#f09a3e');svg.append(head);
   }
 }
 const boardRoot=$('board');
-let annotationPointer=null;
-boardRoot.addEventListener('contextmenu',e=>e.preventDefault());
-boardRoot.addEventListener('pointerdown',e=>{
-  if(e.button!==2)return;
-  const cell=e.target instanceof Element ? e.target.closest('[data-square]') : null;
-  if(!cell)return;
-  e.preventDefault();annotationStart=cell.dataset.square;annotationPointer=e.pointerId;
+let annotationPointer = null;
+let previewSquare = null;
+
+function annotationCell(event) {
+  return document.elementFromPoint(event.clientX, event.clientY)?.closest('#board [data-square]');
+}
+
+function endAnnotation() {
+  annotationStart = annotationPointer = previewSquare = null;
+  drawUserAnnotations();
+}
+
+boardRoot.addEventListener('contextmenu', event => event.preventDefault());
+boardRoot.addEventListener('pointerdown', event => {
+  if (event.button !== 2 || annotationPointer !== null) return;
+  const cell = annotationCell(event);
+  if (!cell) return;
+  event.preventDefault();
+  annotationStart = cell.dataset.square;
+  annotationPointer = event.pointerId;
+  boardRoot.setPointerCapture(event.pointerId);
 });
-document.addEventListener('pointerup',e=>{
-  if(annotationStart==null||(annotationPointer!=null&&e.pointerId!==annotationPointer))return;
-  const from=annotationStart;annotationStart=null;annotationPointer=null;
-  const target=document.elementFromPoint(e.clientX,e.clientY);
-  const cell=target instanceof Element ? target.closest('#board [data-square]') : null;
-  if(!cell)return;
-  const to=cell.dataset.square;
-  if(from===to){markedSquares.has(from)?markedSquares.delete(from):markedSquares.add(from);}
-  else{const key=from+':'+to;userArrows.has(key)?userArrows.delete(key):userArrows.add(key);}
-  drawBoard();
+
+boardRoot.addEventListener('pointermove', event => {
+  if (event.pointerId !== annotationPointer) return;
+  const to = annotationCell(event)?.dataset.square;
+  if (to === previewSquare) return;
+  previewSquare = to;
+  drawUserAnnotations(to && to !== annotationStart ? annotationStart + ':' + to : null);
 });
-document.addEventListener('pointercancel',e=>{if(e.pointerId===annotationPointer){annotationStart=null;annotationPointer=null;}});
-document.addEventListener('mouseup',e=>{if(annotationStart==null||e.button!==2)return;const from=annotationStart;annotationStart=null;annotationPointer=null;const target=document.elementFromPoint(e.clientX,e.clientY);const cell=target instanceof Element?target.closest('#board [data-square]'):null;if(!cell)return;const to=cell.dataset.square;if(from===to){markedSquares.has(from)?markedSquares.delete(from):markedSquares.add(from);}else{const key=from+':'+to;userArrows.has(key)?userArrows.delete(key):userArrows.add(key);}drawBoard();});
+
+boardRoot.addEventListener('pointerup', event => {
+  if (event.pointerId !== annotationPointer) return;
+  const cell = annotationCell(event);
+  if (cell && event.button === 2) {
+    const to = cell.dataset.square;
+    if (annotationStart === to) {
+      const marked = cell.classList.toggle('user-marked');
+      if (marked) markedSquares.add(to);
+      else markedSquares.delete(to);
+    } else {
+      const key = annotationStart + ':' + to;
+      if (!userArrows.delete(key)) userArrows.add(key);
+    }
+  }
+  endAnnotation();
+});
+
+for (const type of ['pointercancel', 'lostpointercapture']) {
+  boardRoot.addEventListener(type, event => {
+    if (event.pointerId === annotationPointer) endAnnotation();
+  });
+}
+window.addEventListener('blur', () => {
+  if (annotationPointer !== null) endAnnotation();
+});
 
 function playMoveSound(capture=false){
   try{
