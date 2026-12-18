@@ -20,12 +20,12 @@ main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(360px,1fr);gap:cl
 .player{height:52px;gap:7px}
 .player a{display:flex;align-items:center;gap:9px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;text-decoration:none;font-weight:700}
 .player a:hover{text-decoration:underline}
-.player a img{width:36px;height:36px;object-fit:cover;border-radius:5px;flex:none}
+.player a>img{width:36px;height:36px;object-fit:cover;border-radius:5px;flex:none}
 .player i{width:12px;height:12px;border-radius:3px;border:1px solid #ffffff40;flex:none}
 .player span,.row button:last-child{margin-left:auto;white-space:nowrap}
 .layout{display:flex;gap:10px}
-.meter{background:#4b4843;width:11px;border-radius:5px;display:flex;flex-direction:column-reverse;overflow:hidden}
-#balance{height:50%;background:#f4f1e8;transition:height .18s}
+.meter{background:#4b4843;position:relative;flex:0 0 13px;border-radius:4px;display:flex;flex-direction:column-reverse;cursor:help}
+#balance{border-radius:inherit;height:50%;background:#f4f1e8;transition:height .18s}
 #board{flex:1;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:4px;overflow:hidden}
 .board-wrap{position:relative;flex:1;min-width:0}
 .board-wrap #board{width:100%}
@@ -105,7 +105,7 @@ progress{display:block;width:100%;height:4px;accent-color:var(--green);margin:14
 #line{overflow-wrap:anywhere}
 @media(min-width:821px) and (max-height:620px){.play{position:static}}
 @media(max-width:820px){main .play{position:static;justify-self:center}main .panel{padding:0 18px 16px;width:min(100%,600px);justify-self:center}}
-@media(max-width:480px){.header-actions{gap:5px;flex-wrap:wrap}.player a{gap:5px}.player a strong{font-size:14px}.player a small{font-size:12px}.player #turn{font-size:11px;padding:4px}.player a img{width:28px;height:28px}nav[aria-label="Replay"]{gap:3px}nav svg{width:16px}#moves button{font-size:13px;padding:0 4px}#moves{font-size:12px}.panel h1{font-size:17px}#depth{font-size:12px}}
+@media(max-width:480px){.header-actions{gap:5px;flex-wrap:wrap}.player a{gap:5px}.player a strong{font-size:14px}.player a small{font-size:12px}.player #turn{font-size:11px;padding:4px}.player a>img{width:28px;height:28px}nav[aria-label="Replay"]{gap:3px}nav svg{width:16px}#moves button{font-size:13px;padding:0 4px}#moves{font-size:12px}.panel h1{font-size:17px}#depth{font-size:12px}}
 .brilliant{color:#31d7bf!important}.great{color:#7bbaff!important}.book{color:#d9a77c!important}
 .inaccuracy{color:#e0bd3d!important}.mistake{color:#ed9943!important}.excellent{color:#82c05b!important}.best{color:#91cc55!important}
 .retry{margin-top:8px;background:#423b29;border-color:#766a43;color:#f0d17b}
@@ -162,3 +162,27 @@ textarea{resize:vertical;margin-bottom:12px;min-height:120px}
 .square img.lifted{transform:translateY(-5px) scale(1.06);filter:drop-shadow(0 6px 4px #0006);will-change:transform}
 #candidates .candidate{border-top:3px solid var(--rank)}
 #candidates .candidate b{color:var(--rank)}
+
+/* Center the board and analysis as a pair when height limits board size. */
+@media(min-width:821px){
+  header,main,footer{max-width:min(1500px,calc(max(400px,100dvh - 218px) + 740px))}
+  body:not(.board-only) main{grid-template-columns:min(59%,max(400px,100dvh - 218px),calc(100% - 360px - clamp(16px,2vw,34px))) minmax(0,1fr)}
+}
+.player-details{min-width:0}
+.player-name,.captures,.taken-group{display:flex;align-items:center}
+.player-name{gap:6px;line-height:1.2}
+.captures{height:19px;gap:2px;margin-top:1px}
+.taken-group{min-width:0}
+.taken-group img{width:18px;height:18px;min-width:0;object-fit:contain;filter:drop-shadow(0 0 1px #fff9)}
+.taken-group img+img{margin-left:-9px}
+.captures b{margin-left:3px;font-size:13px;font-weight:650;color:#e3e1db}
+.meter::before{content:"";position:absolute;inset:0 -5px}
+.meter:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+#eval-detail{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);z-index:10;display:none;pointer-events:none;background:#191816;color:white;font-size:14px;font-weight:700;white-space:nowrap;padding:7px 11px;border-radius:5px;box-shadow:0 2px 10px #0005}
+.meter:is(:hover,:focus) #eval-detail{display:block}
+@media(max-width:540px){
+  .taken-group img{width:15px;height:15px}
+  .taken-group img+img{margin-left:-8px}
+  .captures{gap:0}
+  .captures b{font-size:12px}
+}

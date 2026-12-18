@@ -44,9 +44,18 @@ async function updateProfiles(source) {
   }));
 }
 
-function position(board, command, move) {
+const pieceValues = {p:1, n:3, b:3, r:5, q:9};
+function position(board, command, move, previous) {
   const fen = board.fen();
-  const pos = {fen, command, move};
+  // Record actual captures, including en passant, independently of promotions.
+  const captures = {...(previous?.captures || {w:'', b:''})};
+  if (move?.captured) captures[move.color] += move.captured;
+  let material = 0;
+  for (const piece of fen.split(' ')[0]) {
+    const value = pieceValues[piece.toLowerCase()] || 0;
+    material += piece === piece.toUpperCase() ? value : -value;
+  }
+  const pos = {fen, command, move, captures, material};
   if (board.isCheckmate()) pos.score = {cp: board.turn() === 'w' ? -100000 : 100000, mate: 0, end:'Checkmate'};
   else if (board.isDraw()) pos.score = {cp:0, end:'Draw'};
   return pos;
@@ -140,7 +149,7 @@ function load(pgn, source, black = false) {
   for (const move of moves) {
     replay.move(move);
     command += ' ' + move.lan;
-    path.push(position(replay, command, move));
+    path.push(position(replay, command, move, path.at(-1)));
   }
   game = chess.getHeaders();
   updateProfiles(source);
@@ -217,7 +226,7 @@ function select(sq) {
     if (current() !== pos || !move) return;
     chess.move(move);
     const cmd = pos.command + (pos.command.includes(' moves ') ? ' ' : ' moves ') + move.lan;
-    const next=position(chess, cmd, move);
+    const next=position(chess, cmd, move, pos);
     branch.push(next);
     gradeVariation(next,pos);
     checkRetry(move.lan);
@@ -241,7 +250,7 @@ function playUci(uci) {
   catch { return; }
   if (!move) return;
   const cmd = pos.command + (pos.command.includes(' moves ') ? ' ' : ' moves ') + move.lan;
-  const next=position(chess, cmd, move);
+  const next=position(chess, cmd, move, pos);
   branch.push(next);
   gradeVariation(next,pos);
   chosen = null;
@@ -332,12 +341,47 @@ function drawBoard() {
   $('turn').textContent = posStatus(board);
   drawPlayers();
 }
+function drawCaptures(row, color) {
+  const {captures, material} = current();
+  const lead = Math.max(0, color === 'w' ? material : -material);
+  const key = color + captures[color] + ':' + lead;
+  if (row.dataset.key === key) return;
+  row.dataset.key = key;
+  row.replaceChildren();
+  const names = {p:'pawn', n:'knight', b:'bishop', r:'rook', q:'queen'};
+  const enemy = color === 'w' ? 'b' : 'w';
+  for (const type of 'pnbrq') {
+    const count = captures[color].split(type).length - 1;
+    if (!count) continue;
+    const group = document.createElement('div');
+    group.className = 'taken-group';
+    for (let i = 0; i < count; i++) {
+      const icon = new Image();
+      icon.src = 'pieces/' + enemy + type.toUpperCase() + '.svg';
+      icon.alt = i ? '' : count + ' ' + names[type] + (count > 1 ? 's' : '');
+      icon.draggable = false;
+      group.append(icon);
+    }
+    row.append(group);
+  }
+  if (lead) {
+    const points = document.createElement('b');
+    points.textContent = '+' + lead;
+    points.title = 'Material advantage';
+    row.append(points);
+  }
+  row.hidden = !row.childElementCount;
+}
+
 function drawPlayers() {
   for(const [id,color] of [['top',flipped?'w':'b'],['bottom',flipped?'b':'w']]) {
     const player=color==='w'?'White':'Black';
     const link=$(id);
     const identity = JSON.stringify([gameProvider,game[player],game[player+'Elo'],game[player+'Photo'],player]);
-    if (link.dataset.identity === identity) continue;
+    if (link.dataset.identity === identity) {
+      drawCaptures(link.querySelector('.captures'), color);
+      continue;
+    }
     link.dataset.identity = identity;
     link.href=profileUrl(game[player]);
     let photo=$(id+'-photo');
@@ -346,7 +390,16 @@ function drawPlayers() {
     label.textContent = game[player] || player;
     const rating = document.createElement('small');
     rating.textContent = '(' + (game[player+'Elo'] || '—') + ')';
-    link.replaceChildren(photo,label,rating);
+    const details = document.createElement('div');
+    details.className = 'player-details';
+    const name = document.createElement('div');
+    name.className = 'player-name';
+    name.append(label, rating);
+    const row = document.createElement('div');
+    row.className = 'captures';
+    drawCaptures(row, color);
+    details.append(name, row);
+    link.replaceChildren(photo,details);
     photo.src=game[player+'Photo']||'icon.png';
   }
   $('top-dot').style.background = flipped ? 'white' : 'black';
@@ -790,10 +843,19 @@ function san(fen, moves) {
 
 let failure, lastPanelPosition, lastPanelScore, lastPanelGrade, lastRetry, lastResult;
 let lastRefresh = 0;
+function evaluationLabel(score) {
+  if (!Number.isFinite(score?.cp)) return 'Waiting for evaluation';
+  const side = score.cp > 0 ? 'White' : 'Black';
+  if (score.end === 'Draw') return 'Draw';
+  if (score.mate === 0) return side + ' wins by checkmate';
+  if (score.mate != null) return side + ' mates in ' + Math.abs(score.mate);
+  return score.cp === 0 ? '0.00 · Equal' : scoreText(score) + ' · ' + side + ' ahead';
+}
 function showAnalysis() {
   const pos = current();
   const s = pos.score || (busy === pos ? partial : null);
   $('score').textContent = scoreText(s);
+  $('eval-detail').textContent = evaluationLabel(s);
   $('balance').style.height = (50+49*Math.tanh((s?.cp || 0)/400))+'%';
   $('status').textContent = failure || (paused ? 'Paused' : busy ? 'Analyzing.' :
     positions.every(p => p.score) && pos.score ? 'Complete' : 'Preparing.') + (s?.depth ? ' · Depth '+s.depth : '');
