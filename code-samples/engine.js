@@ -27,6 +27,7 @@ export class Engine {
     const ready = this.wait((line, done) => {
       if (line === 'uciok') {
         this.worker.postMessage('setoption name Hash value 32');
+        this.worker.postMessage('setoption name MultiPV value 3');
         this.worker.postMessage('ucinewgame');
         this.worker.postMessage('isready');
       }
@@ -36,7 +37,7 @@ export class Engine {
     await ready;
   }
 
-  search(position, depth, update) {
+  search(position, depth, update, background = false) {
     let latest;
     const sign = position.fen.split(' ')[1] === 'w' ? 1 : -1;
     const result = this.wait((line, done) => {
@@ -67,8 +68,7 @@ export class Engine {
       update(latest);
     }, 20000);
     this.worker.postMessage(position.command);
-    this.worker.postMessage('setoption name MultiPV value 3');
-    this.worker.postMessage('go depth ' + depth + ' movetime ' + (depth <= 12 ? 1500 : 5000));
+    this.worker.postMessage('go depth ' + depth + ' movetime ' + (depth <= 12 ? 1500 : background ? 3000 : 5000));
     return result;
   }
 

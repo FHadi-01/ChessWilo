@@ -1,5 +1,5 @@
 import {Chess} from './vendor/chess.js';
-import {Engine} from './engine.js';
+import {Engine} from './engine.js?v=1.2.6';
 import {month, gamesFor, username, lichessUsername} from './archive.js';
 
 const $ = id => document.getElementById(id);
@@ -38,7 +38,7 @@ async function updateProfiles(source) {
       const photo=gameProvider==='lichess' ? data.profile?.picture : data.avatar;
       if(id===profileLookup && typeof photo==='string' && /^https:\/\//.test(photo)) {
         for(const color of ['White','Black']) if(game[color]?.toLowerCase()===name.toLowerCase()) game[color+'Photo']=photo;
-        drawBoard();
+        drawPlayers();
       }
     } catch {}
   }));
@@ -77,7 +77,7 @@ const openings = [
   ['e4 e5 f4',"King's Gambit",''],
   ['e4 e5 Nf3 Nf6','Petrov Defense',''],
   ['e4 e5 Nf3 d6','Philidor Defense',''],
-  ['Nf3 d5 g3','R�ti Opening',''],
+  ['Nf3 d5 g3','Réti Opening',''],
   ['c4','English Opening',''],
   ['e4 e5 Nf3 Nc6 Bc4 Nf6','Two Knights Defense',''],
   ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O','Ruy Lopez','Morphy Defense, Closed Variation']
@@ -122,7 +122,7 @@ function openingName(path, headers = {}) {
     const prefix = line.split(' ');
     return prefix.length <= sans.length && prefix.every((m,i)=>m===sans[i]);
   }).sort((a,b)=>b[0].split(' ').length-a[0].split(' ').length)[0];
-  return found ? found[1]+(found[2]?' � '+found[2]:'') : 'Opening � not identified';
+  return found ? found[1]+(found[2]?' · '+found[2]:'') : 'Opening · not identified';
 }
 
 function load(pgn, source, black = false) {
@@ -156,7 +156,7 @@ function load(pgn, source, black = false) {
   $('source').textContent = source;
   $('result').textContent = game.Result === '*' ? 'Study' : game.Result;
   $('title').textContent = 'Game review';
-  document.title = (game.White || 'White') + ' vs ' + (game.Black || 'Black') + ' � Chess Reviewer';
+  document.title = (game.White || 'White') + ' vs ' + (game.Black || 'Black') + ' · Chess Reviewer';
   $('moves').replaceChildren();
   $('plot').replaceChildren();
   for (const [i,p] of positions.entries()) {
@@ -179,6 +179,7 @@ function load(pgn, source, black = false) {
 
 const current = () => branch.at(-1) || positions[cursor];
 function go(index) {
+  retryState = null;
   const hadLine = branch.length > 0;
   branch = [];
   chosen = null;
@@ -252,7 +253,13 @@ function retryMistake(index) {
   draw();
 }
 
+let renderedPosition, dropped = false;
 function drawBoard() {
+  cancelDrag();
+  if (renderedPosition !== current()) {
+    clearAnnotations();
+    renderedPosition = current();
+  }
   const {fen,move} = current();
   document.body.classList.toggle('board-only',prefs.hidePanel);
   if (move && lastMoveSound !== move.lan) { lastMoveSound=move.lan; if(prefs.sound) playMoveSound(move.captured); }
@@ -276,7 +283,8 @@ function drawBoard() {
       img.alt = '';
       img.src = 'pieces/' + piece.color + piece.type.toUpperCase() + '.svg';
       cell.append(img);
-      img.ondragstart = e => e.dataTransfer.setData('text/plain',sq);
+      img.draggable = false;
+      if (piece.color === board.turn()) img.classList.add('movable');
     }
     const reviewed=current();
     if(reviewed?.move?.to===sq&&reviewed.grade){
@@ -286,15 +294,6 @@ function drawBoard() {
       badge.title=`${reviewed.grade.name} move - ${scoreText(reviewed.score)}`;
       cell.append(badge);
     }
-    cell.ondragover = e => e.preventDefault();
-    cell.ondrop = e => {
-      e.preventDefault();
-      const from = e.dataTransfer.getData('text/plain');
-      if (/^[a-h][1-8]$/.test(from) && board.get(from)?.color === board.turn()) {
-        chosen = from;
-        select(sq);
-      }
-    };
     for (const [show,value,cls] of [[i%8===0,rank,'rank'],[i>=56,file,'file']]) {
       if (!show) continue;
       const tag = document.createElement('em');
@@ -307,7 +306,7 @@ function drawBoard() {
   const previousFen = $('board').dataset.fen;
   $('board').replaceChildren(frag);
   $('board').dataset.fen = fen;
-  if(prefs.animation && move?.to && previousFen === move.before) {
+  if(!dropped && prefs.animation && move?.to && previousFen === move.before) {
     const piece=$('board').querySelector(`[data-square="${move.to}"] img`);
     if(piece) {
       const from=$('board').querySelector(`[data-square="${move.from}"]`);
@@ -321,9 +320,15 @@ function drawBoard() {
   drawArrows();
   drawUserAnnotations();
   $('turn').textContent = posStatus(board);
+  drawPlayers();
+}
+function drawPlayers() {
   for(const [id,color] of [['top',flipped?'w':'b'],['bottom',flipped?'b':'w']]) {
     const player=color==='w'?'White':'Black';
     const link=$(id);
+    const identity = JSON.stringify([gameProvider,game[player],game[player+'Elo'],game[player+'Photo'],player]);
+    if (link.dataset.identity === identity) continue;
+    link.dataset.identity = identity;
     link.href=profileUrl(game[player]);
     let photo=$(id+'-photo');
     if(!photo){photo=document.createElement('img');photo.id=id+'-photo';photo.alt='';}
@@ -350,14 +355,31 @@ function renderArrow(svg,from,to,color='#f9bd2d') {
   head.setAttribute('d',`M ${x2} ${y2} L ${x2-ux*40-uy*28} ${y2-uy*40+ux*28} L ${x2-ux*40+uy*28} ${y2-uy*40-ux*28} Z`);
   head.setAttribute('fill',color);head.setAttribute('opacity','.78');svg.append(head);
 }
+const rankColors = ['#81b64c','#f0c14b','#df5a4d'];
+function recommendations(score, fen) {
+  const best = score?.lines?.[0] || score;
+  if (!best?.best) return [];
+  const sign = fen.split(' ')[1] === 'w' ? 1 : -1;
+  const moves = [best];
+  for (const line of score.lines?.slice(1,3) || []) {
+    if (!line?.best || line.depth !== best.depth || moves.some(m=>m.best===line.best)) continue;
+    // Keep alternatives within one pawn. Never suggest walking into mate.
+    if (line.mate != null && line.mate*sign < 0) continue;
+    if (best.mate != null && !(line.mate*sign > 0)) continue;
+    const gap = (best.cp-line.cp)*sign;
+    if (gap >= 0 && gap <= 100) moves.push(line);
+  }
+  return moves;
+}
 function drawArrows() {
   const svg=$('arrows');svg.replaceChildren();
   if(prefs.hideArrows)return;
   svg.setAttribute('viewBox','0 0 800 800');
-  const scores=(current()?.candidates || current()?.score?.lines || []).filter(Boolean);
-  scores.slice(0,prefs.arrows?3:1).forEach(line=>{
+  const pos=current();
+  const scores=recommendations(pos.score || (busy===pos ? partial : null),pos.fen);
+  scores.slice(0,prefs.arrows?3:1).forEach((line,i)=>{
     const uci=line?.best||line?.pv?.[0];
-    if(typeof uci==='string')renderArrow(svg,uci.slice(0,2),uci.slice(2,4));
+    if(typeof uci==='string')renderArrow(svg,uci.slice(0,2),uci.slice(2,4),rankColors[i]);
   });
 }
 let moveAudioContext;
@@ -369,6 +391,57 @@ function drawUserAnnotations(preview){
   for(const move of arrows){const [from,to]=move.split(':');renderArrow(svg,from,to);}
 }
 const boardRoot=$('board');
+let drag = null;
+function cancelDrag() {
+  if (!drag) return;
+  const {image, id} = drag;
+  drag = null;
+  image.style.removeProperty('transform');
+  image.classList.remove('lifted');
+  if (boardRoot.hasPointerCapture(id)) boardRoot.releasePointerCapture(id);
+}
+function clearAnnotations() {
+  markedSquares.clear();
+  userArrows.clear();
+  boardRoot.querySelectorAll('.user-marked').forEach(cell => cell.classList.remove('user-marked'));
+  endAnnotation();
+}
+boardRoot.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || !event.isPrimary || annotationPointer !== null) return;
+  clearAnnotations();
+  const image = event.target.closest('.square')?.querySelector('img.movable');
+  if (!image) return;
+  if (autoTimer) $('autoplay').click();
+  const rect = image.getBoundingClientRect();
+  drag = {image, id:event.pointerId, from:image.parentElement.dataset.square,
+    x:event.clientX, y:event.clientY, cx:rect.left+rect.width/2, cy:rect.top+rect.height/2, moving:false};
+  image.classList.add('lifted');
+});
+document.addEventListener('pointermove', event => {
+  if (!drag || event.pointerId !== drag.id) return;
+  if (!drag.moving) {
+    if (Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<4) return;
+    boardRoot.setPointerCapture(drag.id);
+    drag.moving = true;
+  }
+  drag.image.style.transform = `translate3d(${event.clientX-drag.cx}px,${event.clientY-drag.cy-5}px,0) scale(1.06)`;
+});
+document.addEventListener('pointerup', event => {
+  if (!drag || event.pointerId !== drag.id) return;
+  const {from,moving} = drag;
+  const to = annotationCell(event)?.dataset.square;
+  cancelDrag();
+  if (!moving || !to || to === from) return;
+  chosen = from;
+  dropped = true;
+  try { select(to); } finally { dropped = false; }
+});
+for (const type of ['pointercancel','lostpointercapture']) {
+  document.addEventListener(type, event => {
+    if (drag?.id === event.pointerId) cancelDrag();
+  });
+}
+window.addEventListener('blur', cancelDrag);
 let annotationPointer = null;
 let previewSquare = null;
 
@@ -383,7 +456,7 @@ function endAnnotation() {
 
 boardRoot.addEventListener('contextmenu', event => event.preventDefault());
 boardRoot.addEventListener('pointerdown', event => {
-  if (event.button !== 2 || annotationPointer !== null) return;
+  if (drag || event.button !== 2 || annotationPointer !== null) return;
   const cell = annotationCell(event);
   if (!cell) return;
   event.preventDefault();
@@ -460,7 +533,7 @@ function draw() {
   $('prev').disabled = !branch.length && !cursor;
   $('next').disabled = cursor === positions.length-1;
   $('title').textContent = branch.length ? 'Explore line' : 'Game review';
-  $('counter').textContent = (branch.length ? 'Variation +' + branch.length + ' � ' : '') + cursor + ' / ' + (positions.length-1);
+  $('counter').textContent = (branch.length ? 'Variation +' + branch.length + ' · ' : '') + cursor + ' / ' + (positions.length-1);
   const el = positions[cursor].btn;
   const list = $('moves');
   if (el) {
@@ -481,8 +554,15 @@ function paintChart() {
   let mistakes = 0;
   for (const [i,p] of positions.entries()) {
     const s = p.score, prev = positions[i-1]?.score;
-    const v = s ? 49*Math.tanh(s.cp/400) : 0;
     p.bar.classList.toggle('current',cursor === i);
+    p.btn?.classList.toggle('current',cursor === i);
+    if (p.chart && p.chart.score === s && p.chart.previous === prev) {
+      if (p.mistake) mistakes++;
+      continue;
+    }
+    p.chart = {score:s,previous:prev};
+    p.mistake = false;
+    const v = s ? 49*Math.tanh(s.cp/400) : 0;
     p.bar.title = (p.label || 'Start') + '   ' + scoreText(s);
     p.bar.setAttribute('aria-label',p.bar.title);
     const style = p.bar.firstChild.style;
@@ -490,8 +570,7 @@ function paintChart() {
     style.height = s ? Math.max(2,Math.abs(v))+'%' : '0';
     style.background = v >= 0 ? '#81b64c' : '#625e57';
     if (!i) continue;
-    p.btn.classList.toggle('current',cursor===i);
-    p.stage=phaseFor(p.fen,i);
+    p.stage ??= phaseFor(p.fen,i);
     if(!s){p.loss=null;p.grade=null;p.mark.textContent='';p.mark.title='Waiting for engine analysis';continue;}
     if(!prev){p.loss=null;p.grade=null;p.mark.textContent='';p.mark.title='Waiting for the position before this move';continue;}
     const sign=p.move.color==='w'?1:-1;
@@ -508,7 +587,7 @@ function paintChart() {
     if(p.mistake)style.background=loss>=.5?'var(--red)':'var(--gold)';
   }
   $('critical').disabled = !mistakes;
-  $('critical').textContent = mistakes ? 'Next mistake ('+ mistakes +') ?' : 'Next mistake ?';
+  $('critical').textContent = mistakes ? 'Next mistake ('+ mistakes +')' : 'Next mistake';
   $('progress').max = positions.length;
   $('progress').value = positions.filter(p => p.score).length;
   updatePieceGradeBadge();
@@ -620,7 +699,7 @@ function publishReviewGrades() {
     ply:i+1, to:p.move?.to, san:p.move?.san,
     icon:p.grade.icon, name:p.grade.name, className:p.grade.className||'',
     evaluation:scoreText(p.score),
-    candidates:(p.candidates||p.score?.lines||[]).slice(0,3).map(line=>line?.best||line?.pv?.[0]).filter(move=>typeof move==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(move))
+    candidates:recommendations(p.score,p.fen).map(line=>line?.best||line?.pv?.[0]).filter(move=>typeof move==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(move))
   }]:[]);
   if(!moves.length||moves.some(m=>!m.to||!m.name))return;
   const signature=JSON.stringify(moves);
@@ -684,13 +763,6 @@ function describeStrongMove(p,prev,label){
   if(piece?.type==='p'&&['d4','e4','d5','e5'].includes(to))return `Good central play: the pawn on ${to} claims space and supports active piece play.`;
   return `${label.name} move: ${pieceName(piece)} to ${to} keeps the position close to the engine's best continuation.`;
 }
-function centerTip(fen) {
-  const b=new Chess(fen);
-  const developed=['b1','g1','c1','f1','b8','g8','c8','f8'].filter(sq=>b.get(sq)).length;
-  const center=['d4','e4','d5','e5'].filter(sq=>{const p=b.get(sq);return p&&(p.type==='p'||p.type==='n')}).length;
-  if(developed>=4&&center<2)return 'Opening tip � Develop your knights and bishops toward the centre. Central control gives your pieces more useful squares.';
-  return '';
-}
 function san(fen, moves) {
   if(!Array.isArray(moves))return '';
   const board = new Chess(fen);
@@ -704,23 +776,31 @@ function san(fen, moves) {
   return line.join(' ');
 }
 
-let failure;
+let failure, lastPanelPosition, lastPanelScore, lastPanelGrade, lastRetry, lastResult;
+let lastRefresh = 0;
 function showAnalysis() {
   const pos = current();
   const s = pos.score || (busy === pos ? partial : null);
   $('score').textContent = scoreText(s);
   $('balance').style.height = (50+49*Math.tanh((s?.cp || 0)/400))+'%';
   $('status').textContent = failure || (paused ? 'Paused' : busy ? 'Analyzing.' :
-    positions.every(p => p.score) && pos.score ? 'Complete' : 'Preparing.') + (s?.depth ? ' � Depth '+s.depth : '');
+    positions.every(p => p.score) && pos.score ? 'Complete' : 'Preparing.') + (s?.depth ? ' · Depth '+s.depth : '');
   $('pause').textContent = failure ? 'Retry' : paused ? 'Resume' : 'Pause';
   $('pause').disabled = !paused && !busy && positions.every(p=>p.score) && !!pos.score;
+  // Avoid rebuilding SAN, cards and paths when a background search starts.
+  if (pos===lastPanelPosition && s===lastPanelScore && pos.grade===lastPanelGrade &&
+      lastRetry===retryState && lastResult===retryState?.result && s!==partial) return;
+  lastPanelPosition=pos;
+  lastPanelScore=s;
+  lastPanelGrade=pos.grade;
+  lastRetry=retryState;
+  lastResult=retryState?.result;
   $('suggestion').textContent = s?.end || (s?.best ? 'Best move   ' + san(pos.fen,[s.best]) : 'Waiting for evaluation');
   $('line').textContent = s?.pv ? san(pos.fen,s.pv) : '';
-  const lines=s?.lines?.length?s.lines:[s].filter(x=>x?.best);
-  pos.candidates=lines;
+  const lines=recommendations(s,pos.fen);
   const cards=lines.filter(Boolean).slice(0,3).map((item,i)=>{
     const uci=item?.best||item?.pv?.[0];
-    const el=button('',()=>playUci(uci));el.className='candidate';el.setAttribute('aria-label',`${['Best','Second best','Third best'][i]} move ${san(pos.fen,[uci])||''}`);
+    const el=button('',()=>playUci(uci));el.className='candidate';el.style.setProperty('--rank',rankColors[i]);el.setAttribute('aria-label',`${['Best','Second best','Third best'][i]} move ${san(pos.fen,[uci])||''}`);
     const tag=document.createElement('b');tag.textContent=['Best','2nd','3rd'][i];
     const move=document.createElement('strong');move.textContent=san(pos.fen,[item.best||item.pv?.[0]])||'-';
     const score=document.createElement('span');score.textContent=scoreText(item);
@@ -728,17 +808,12 @@ function showAnalysis() {
   });
   $('candidates').replaceChildren(...cards);
   drawArrows();
-  const prev=positions[cursor-1];
-  const currentMove=positions[cursor];
-  const issue=currentMove&&prev?.score&&currentMove.score?explanation(currentMove,prev):'';
-  const tip=centerTip(pos.fen);
-  $('coach').hidden=!(issue||tip);
+  const canRetry = !branch.length && positions[cursor].mistake && positions[cursor-1]?.score?.best;
+  $('coach').hidden = !canRetry && !retryState;
   $('coach').replaceChildren();
-  if(issue){const title=document.createElement('b');title.textContent=(currentMove.grade||quality(currentMove.loss)).icon+' '+(currentMove.grade||quality(currentMove.loss)).name;const detail=document.createElement('p');detail.textContent=issue;$('coach').append(title,detail);if(currentMove.loss>=.22){const retry=button('Replay this moment',()=>retryMistake(cursor));retry.className='retry';$('coach').append(retry);}}
+  if (canRetry) $('coach').append(button('Replay this moment',()=>retryMistake(cursor)));
   if(retryState){const retryNote=document.createElement('p');retryNote.className='retry-note';retryNote.textContent=retryState.result==='correct'?'Correct! You found the engine move. Continue exploring the line.':retryState.result==='another'?'That move misses the best continuation. Try another move from this position.':'Replay the position and find a stronger move.';$('coach').append(retryNote);}
-  if(tip){const detail=document.createElement('p');detail.textContent=tip;$('coach').append(detail);}
-  $('tip').textContent = branch.length ? 'Exploring a variation. Use Return to resume the game.' :
-    'Use  and  to replay. Select two squares to explore a line.';
+
 }
 async function restart(clear = false) {
   const id = ++generation;
@@ -755,15 +830,19 @@ async function restart(clear = false) {
     await engine.start();
     while (id === generation) {
       // Prioritize the selected position and its predecessor over the remaining scan.
-      const pos = [current(), positions[cursor-1], ...positions].find(p=>p && !p.score);
+      const pos = !current().score ? current() :
+        cursor && !positions[cursor-1].score ? positions[cursor-1] : positions.find(p=>!p.score);
       if (!pos) break;
       busy = pos;
       partial = null;
       showAnalysis();
       const result = await engine.search(pos, Number($('depth').value), info => {
         partial = info;
-        if (current() === pos) showAnalysis();
-      });
+        if (current() === pos && performance.now()-lastRefresh >= 100) {
+          lastRefresh = performance.now();
+          showAnalysis();
+        }
+      }, pos !== current() && pos !== positions[cursor-1]);
       if (id !== generation) return;
       pos.score = result;
       if(branch.length&&pos===branch.at(-1))gradeVariation(pos,branch.length>1?branch.at(-2):positions[cursor]);
@@ -879,7 +958,7 @@ function showGames(games, user, provider='chesscom') {
       const when = new Date(g.end*1000).toLocaleString();
       const pair = g.white+' vs '+g.black;
       const source = provider === 'lichess' ? 'Lichess' : 'Chess.com';
-      return button(pair+' � '+when, () => imported(g.pgn,source+' � '+g.id,g.black.toLowerCase() === user.toLowerCase()));
+      return button(pair+' · '+when, () => imported(g.pgn,source+' · '+g.id,g.black.toLowerCase() === user.toLowerCase()));
     }));
     if (!matches.length) rows.textContent = 'No match in this archive.';
     more.hidden=matches.length<=shown;
@@ -960,7 +1039,7 @@ async function boot() {
     chrome.storage.onChanged.addListener(() => sync());
     const game = await sync();
     if (game) {
-      load(game.pgn,'Chess.com � '+game.id,game.black.toLowerCase() === activeUser);
+      load(game.pgn,'Chess.com · '+game.id,game.black.toLowerCase() === activeUser);
       document.addEventListener('visibilitychange',acknowledge);
       acknowledge();
       return;
@@ -968,7 +1047,7 @@ async function boot() {
   }
   const sample = await fetch('./assets/example-game.pgn');
   if (!sample.ok) throw Error('Could not open the sample game.');
-  load(await sample.text(),'Sample � Opera Game, Paris 1858');
+  load(await sample.text(),'Sample · Opera Game, Paris 1858');
   if (archiveID) { openDialog(); report(Error('Game expired from recent history. Find it by player and month.')); }
 }
 boot().catch(e => { openDialog(); report(e); });

@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#302e2b">
 <title>Chess Reviewer - Local Game Analysis</title>
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="css/styles.css">
-<script type="module" src="app.js?v=1.2.5"></script>
+<link rel="stylesheet" href="css/styles.css?v=1.2.6">
+<script type="module" src="app.js?v=1.2.6"></script>
 </head>
 <body>
 <header><div class="brand"><img src="icon.png" alt="">Chess Reviewer</div>
@@ -31,7 +31,7 @@
   </nav>
 </section>
 <section class="panel">
-  <div class="heading"><h1 id="title">Game review</h1><select aria-label="Search depth" id="depth"><option value="9">Quick � 9</option><option value="12" selected>Standard � 12</option><option value="16">Deep � 16</option></select></div>
+  <div class="heading"><h1 id="title">Game review</h1><select aria-label="Search depth" id="depth"><option value="9">Quick · 9</option><option value="12" selected>Standard · 12</option><option value="16">Deep · 16</option></select></div>
   <div id="opening" class="opening" hidden></div>
   <section class="summary-card" aria-labelledby="summary-title">
     <div class="heading"><h2 id="summary-title">Game coach</h2><span class="muted">By game phase</span></div>
@@ -47,15 +47,14 @@
   </div>
   <div class="heading"><h2>Evaluation</h2><span class="muted" id="counter"></span></div>
   <div id="plot" aria-label="Position evaluations"></div>
-  <div class="heading"><h2>Moves</h2><button id="critical">Next mistake ?</button></div>
+  <div class="heading"><h2>Moves</h2><button id="critical">Next mistake</button></div>
   <div id="moves"></div>
   <article id="coach" class="coach" hidden></article>
-  <p id="tip">Use  and  to replay. Select two squares to explore a line.</p>
 </section>
 </main>
 <footer><span id="source"></span><span id="sync"></span></footer>
 <dialog id="dialog">
-  <div class="heading"><h2 id="dialog-title">Import game</h2><button id="close" aria-label="Close">?</button></div>
+  <div class="heading"><h2 id="dialog-title">Import game</h2><button id="close" aria-label="Close">×</button></div>
   <form id="lookup">
     <label id="platform-label">Platform<select id="platform"><option value="chesscom">Chess.com</option><option value="lichess">Lichess</option></select></label>
     <label id="user-label">Chess.com username<input id="user" placeholder="Username" maxlength="50" required autocomplete="off"></label>
