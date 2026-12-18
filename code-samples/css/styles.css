@@ -131,4 +131,3 @@ textarea{resize:vertical;margin-bottom:12px;min-height:120px}
 
 #user-arrows{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}.square.user-marked{box-shadow:inset 0 0 0 999px #d63f4f88!important}
 
-.square.user-destination{box-shadow:inset 0 0 0 999px #f09a3e99!important}
