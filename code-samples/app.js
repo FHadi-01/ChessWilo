@@ -267,6 +267,7 @@ function drawBoard() {
     cell.className = 'square ' + ((n%8+rank)%2 ? 'dark' : 'light');
     cell.dataset.square = sq;
     if(markedSquares.has(sq))cell.classList.add('user-marked');
+    if([...userArrows].some(a=>a.split(':')[1]===sq))cell.classList.add('user-destination');
     cell.setAttribute('aria-label', sq + (piece ? ' ' + piece.color + piece.type : ''));
     if ([move?.from, move?.to].includes(sq)) cell.classList.add('last');
     if (sq === chosen) cell.classList.add('selected');
@@ -375,7 +376,7 @@ boardRoot.addEventListener('pointerdown',e=>{
   e.preventDefault();annotationStart=cell.dataset.square;annotationPointer=e.pointerId;
 });
 document.addEventListener('pointerup',e=>{
-  if(annotationStart==null||e.pointerId!==annotationPointer)return;
+  if(annotationStart==null||(annotationPointer!=null&&e.pointerId!==annotationPointer))return;
   const from=annotationStart;annotationStart=null;annotationPointer=null;
   const target=document.elementFromPoint(e.clientX,e.clientY);
   const cell=target instanceof Element ? target.closest('#board [data-square]') : null;
@@ -386,6 +387,7 @@ document.addEventListener('pointerup',e=>{
   drawBoard();
 });
 document.addEventListener('pointercancel',e=>{if(e.pointerId===annotationPointer){annotationStart=null;annotationPointer=null;}});
+document.addEventListener('mouseup',e=>{if(annotationStart==null||e.button!==2)return;const from=annotationStart;annotationStart=null;annotationPointer=null;const target=document.elementFromPoint(e.clientX,e.clientY);const cell=target instanceof Element?target.closest('#board [data-square]'):null;if(!cell)return;const to=cell.dataset.square;if(from===to){markedSquares.has(from)?markedSquares.delete(from):markedSquares.add(from);}else{const key=from+':'+to;userArrows.has(key)?userArrows.delete(key):userArrows.add(key);}drawBoard();});
 
 function playMoveSound(capture=false){
   try{
