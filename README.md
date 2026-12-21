@@ -4,6 +4,18 @@
 
 ChessWilo is a Chrome extension and browser-based chess game reviewer. It analyzes completed standard games with Stockfish 18 Lite locally, so board analysis does not require a remote engine service.
 
+## At a glance
+
+| | |
+|---|---|
+| Best for | Post-game study from Chess.com, Lichess, PGN files, or pasted PGN text |
+| Runs in | Desktop Chrome as an unpacked extension; optional local web page |
+| Analysis | Stockfish 18 Lite in a browser worker |
+| Network use | Public Chess.com/Lichess archive and profile-image requests only |
+| Account required | No account is required for bundled or manually imported games |
+
+ChessWilo is deliberately a study tool: it does not play moves, automate live games, or provide live-game assistance.
+
 ## Features
 
 - Review games from public Chess.com or Lichess archives, or import a PGN file or paste PGN text.
