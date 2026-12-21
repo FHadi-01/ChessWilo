@@ -8,7 +8,7 @@
 <title>Chess Reviewer - Local Game Analysis</title>
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="css/styles.css">
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=1.2.5"></script>
 </head>
 <body>
 <header><div class="brand"><img src="icon.png" alt="">Chess Reviewer</div>
@@ -71,7 +71,7 @@
     <div class="row"><button id="file-btn">Open PGN file</button><input type="file" accept=".pgn,.txt" id="file" hidden><button id="paste" class="primary">Review PGN</button></div>
   </div>
 </dialog>
-<dialog id="settings-dialog"><div class="heading"><h2>Review settings</h2><button id="settings-close" aria-label="Close">×</button></div><label><input id="arrows-setting" type="checkbox"> Show top three move arrows</label><label><input id="hide-panel-setting" type="checkbox"> Hide analysis panel (board only)</label><label><input id="animation-setting" type="checkbox"> Animate piece moves</label><label><input id="sound-setting" type="checkbox"> Play move and capture sounds</label></dialog>
+<dialog id="settings-dialog"><div class="heading"><h2>Review settings</h2><button id="settings-close" aria-label="Close">×</button></div><label><input id="arrows-setting" type="checkbox"> Show top three move arrows</label><label><input id="hide-arrows-setting" type="checkbox"> Hide move arrows</label><label><input id="hide-panel-setting" type="checkbox"> Hide analysis panel (board only)</label><label><input id="animation-setting" type="checkbox"> Animate piece moves</label><label><input id="sound-setting" type="checkbox"> Play move and capture sounds</label></dialog>
 <dialog id="promotion"><h2>Promote pawn to</h2><form method="dialog"><button value="q">Queen</button> <button value="r">Rook</button> <button value="b">Bishop</button> <button value="n">Knight</button></form></dialog>
 </body>
 </html>

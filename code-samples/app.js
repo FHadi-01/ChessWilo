@@ -14,7 +14,7 @@ let game, positions, cursor, flipped = false, chosen, branch = [];
 let engine, paused, busy, partial, generation = 0;
 let autoTimer = null, lastMoveSound = null;
 let profileLookup = 0;
-const prefs = Object.assign({arrows:false, hidePanel:false, animation:true, sound:true}, JSON.parse(localStorage.getItem('reviewPrefs') || '{}'));
+const prefs = Object.assign({arrows:false, hideArrows:false, hidePanel:false, animation:true, sound:true}, JSON.parse(localStorage.getItem('reviewPrefs') || '{}'));
 function savePrefs(){localStorage.setItem('reviewPrefs',JSON.stringify(prefs));}
 let retryState = null, gradePublishSignature = '';
 let archiveID = new URLSearchParams(location.search).get('game');
@@ -318,13 +318,16 @@ function drawBoard() {
   }
   drawArrows();
   $('turn').textContent = posStatus(board);
-  const topName=flipped?game.White:game.Black, bottomName=flipped?game.Black:game.White;
-  $('top').textContent = topName + '  ' + ((flipped?game.WhiteElo:game.BlackElo)||'—');
-  $('bottom').textContent = bottomName + '  ' + ((flipped?game.BlackElo:game.WhiteElo)||'—');
   for(const [id,color] of [['top',flipped?'w':'b'],['bottom',flipped?'b':'w']]) {
-    const link=$(id); link.href=profileUrl(game[color==='w'?'White':'Black']);
-    const photo=$(id+'-photo'),src=game[color==='w'?'WhitePhoto':'BlackPhoto'];
-    photo.src=src||'icon.png'; photo.alt='';
+    const player=color==='w'?'White':'Black';
+    const link=$(id);
+    link.href=profileUrl(game[player]);
+    let photo=$(id+'-photo');
+    if(!photo){photo=document.createElement('img');photo.id=id+'-photo';photo.alt='';}
+    const label=document.createElement('strong');
+    label.textContent=`${game[player]||player} (${game[player+'Elo']||'—'})`;
+    link.replaceChildren(photo,label);
+    photo.src=game[player+'Photo']||'icon.png';
   }
   $('top-dot').style.background = flipped ? 'white' : 'black';
   $('bottom-dot').style.background = flipped ? 'black' : 'white';
@@ -333,6 +336,7 @@ function drawBoard() {
 function drawArrows() {
   const svg=$('arrows'), rect=$('board').getBoundingClientRect();
   svg.replaceChildren();
+  if(prefs.hideArrows)return;
   svg.setAttribute('viewBox','0 0 800 800');
   const scores=(prefs.arrows ? (current()?.candidates || current()?.score?.lines || []).filter(Boolean).slice(0,3) : (current()?.candidates || current()?.score?.lines || []).filter(Boolean).slice(0,1));
   const colors=['#81b64c','#f0c14b','#df5a4d'];
@@ -348,7 +352,32 @@ function drawArrows() {
     const number=document.createElementNS(ns,'text');number.setAttribute('x',x2);number.setAttribute('y',y2+6);number.setAttribute('text-anchor','middle');number.setAttribute('font-size','17');number.setAttribute('font-weight','800');number.setAttribute('fill','#262421');number.textContent=String(i+1);svg.append(number);
   });
 }
-function playMoveSound(capture=false){try{const ctx=new AudioContext(),o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=capture?260:420;g.gain.setValueAtTime(.0001,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.07,ctx.currentTime+.01);g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.11);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.12);}catch{}}
+let moveAudioContext;
+function playMoveSound(capture=false){
+  try{
+    const ctx=moveAudioContext ||= new (window.AudioContext||window.webkitAudioContext)();
+    if(ctx.state==='suspended')ctx.resume();
+    const now=ctx.currentTime, pitch=capture?470:310, length=capture?.13:.105;
+    const tone=ctx.createOscillator(), body=ctx.createGain();
+    tone.type='triangle';
+    tone.frequency.setValueAtTime(pitch*1.2,now);
+    tone.frequency.exponentialRampToValueAtTime(pitch,now+.025);
+    body.gain.setValueAtTime(.0001,now);
+    body.gain.exponentialRampToValueAtTime(.075,now+.003);
+    body.gain.exponentialRampToValueAtTime(.0001,now+length);
+    tone.connect(body).connect(ctx.destination);
+    tone.start(now);tone.stop(now+length+.01);
+    const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.022),ctx.sampleRate);
+    const samples=buffer.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(1-i/samples.length);
+    const knock=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),attack=ctx.createGain();
+    knock.buffer=buffer;filter.type='bandpass';filter.frequency.value=capture?2200:1350;filter.Q.value=.7;
+    attack.gain.setValueAtTime(capture?.14:.11,now);
+    attack.gain.exponentialRampToValueAtTime(.0001,now+.022);
+    knock.connect(filter).connect(attack).connect(ctx.destination);
+    knock.start(now);
+  }catch{}
+}
 function posStatus(board) {
   return current().score?.end || (board.turn() === 'w' ? 'White' : 'Black') + ' to move';
 }
@@ -677,9 +706,9 @@ $('reset').onclick = () => go(cursor);
 $('flip').onclick = () => { flipped = !flipped; drawBoard(); };
 $('fullscreen').onclick=()=>{const el=document.querySelector('.play'); if(!document.fullscreenElement)el.requestFullscreen?.(); else document.exitFullscreen?.();};
 $('autoplay').onclick=()=>{if(autoTimer){clearInterval(autoTimer);autoTimer=null;$('autoplay').textContent='▶ Play';}else{$('autoplay').textContent='⏸ Pause';autoTimer=setInterval(()=>{if(cursor>=positions.length-1){clearInterval(autoTimer);autoTimer=null;$('autoplay').textContent='▶ Play';}else go(cursor+1);},900);}};
-$('settings').onclick=()=>{$('arrows-setting').checked=prefs.arrows;$('hide-panel-setting').checked=prefs.hidePanel;$('animation-setting').checked=prefs.animation;$('sound-setting').checked=prefs.sound;$('settings-dialog').showModal();};
+$('settings').onclick=()=>{$('arrows-setting').checked=prefs.arrows;$('hide-arrows-setting').checked=prefs.hideArrows;$('arrows-setting').disabled=prefs.hideArrows;$('hide-panel-setting').checked=prefs.hidePanel;$('animation-setting').checked=prefs.animation;$('sound-setting').checked=prefs.sound;$('settings-dialog').showModal();};
 $('settings-close').onclick=()=>$('settings-dialog').close();
-for(const [id,key] of [['arrows-setting','arrows'],['hide-panel-setting','hidePanel'],['animation-setting','animation'],['sound-setting','sound']])$(id).onchange=()=>{prefs[key]=$(id).checked;savePrefs();drawBoard();};
+for(const [id,key] of [['arrows-setting','arrows'],['hide-arrows-setting','hideArrows'],['hide-panel-setting','hidePanel'],['animation-setting','animation'],['sound-setting','sound']])$(id).onchange=()=>{prefs[key]=$(id).checked;$('arrows-setting').disabled=prefs.hideArrows;savePrefs();drawBoard();};
 $('critical').onclick = () => {
   const i = positions.findIndex((p,i) => i>cursor && p.mistake);
   go(i<0 ? positions.findIndex(p=>p.mistake) : i);
