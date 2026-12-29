@@ -14,6 +14,8 @@ Thanks for taking an interest in Chess Reviewer. The extension is intentionally 
 
 Load `code-samples/` as an unpacked extension in Chrome. For manual PGN review in a browser, use the local web-server instructions in [`code-samples/README.md`](code-samples/README.md). No npm installation is required for the current runtime.
 
+Run the automated tests from the repository root with Node.js 24 or newer: `node --test`. They use no dependencies and make no network requests.
+
 When changing the extension, update the relevant usage, privacy, and limitation notes. If a change affects permissions, explain the new access in the pull request. Keep manual-import mode usable without enabling game watching.
 
 ## Reporting a problem
